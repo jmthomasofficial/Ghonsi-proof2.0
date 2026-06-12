@@ -1564,9 +1564,14 @@ function Upload() {
                   <div className="absolute inset-0 border-4 border-white/5 rounded-full"></div>
                   <div className="absolute inset-0 border-4 border-[#C19A4A] rounded-full border-t-transparent animate-spin"></div>
                 </div>
-                <h3 className="text-xl font-bold mb-2 text-white relative z-10">Submitting Proof...</h3>
+                <h3 className="text-xl font-bold mb-2 text-white relative z-10">
+                  {isSavingPortfolio ? 'Saving to Portfolio...' : 'Submitting Proof...'}
+                </h3>
                 <p className="text-gray-400 text-xs leading-relaxed relative z-10">
-                  Uploading to IPFS and anchoring on-chain.<br />This may take a few moments.
+                  {isSavingPortfolio
+                    ? 'Saving your proof to your portfolio.'
+                    : <>Uploading to IPFS and anchoring on-chain.<br />This may take a few moments.</>
+                  }
                 </p>
               </div>
             </motion.div>
@@ -1607,12 +1612,19 @@ function Upload() {
                   >
                     <i className="fa-solid fa-check-circle text-green-400 text-3xl"></i>
                   </motion.div>
-                  <h3 className="text-xl font-bold text-white mb-1">Proof Submitted!</h3>
-                  <p className="text-gray-400 text-xs">Your proof is now on-chain and stored on IPFS.</p>
+                  <h3 className="text-xl font-bold text-white mb-1">
+                    {submissionResult?.portfolioOnly ? 'Saved to Portfolio!' : 'Proof Submitted!'}
+                  </h3>
+                  <p className="text-gray-400 text-xs">
+                    {submissionResult?.portfolioOnly
+                      ? 'Your proof has been saved to your portfolio.'
+                      : 'Your proof is now on-chain and stored on IPFS.'
+                    }
+                  </p>
                 </div>
 
                 <div className="relative z-10 space-y-2 mb-6">
-                  {submissionResult.txHash && (
+                  {!submissionResult?.portfolioOnly && submissionResult.txHash && (
                     <a
                       href={`https://solscan.io/tx/${submissionResult.txHash}?cluster=devnet`}
                       target="_blank"
