@@ -649,8 +649,8 @@ const Portfolio = () => {
                               </a>
                             </>
                           ) : proof.status === 'portfolio_only' ? (
-                            <button
-                              onClick={() => router.push(`/professionals/upload?upgradeProofId=${proof.id}`)}
+                              <button
+                              onClick={() => router.push(`/professionals/upload?onchainFromPortfolioProofId=${proof.id}`)}
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors text-xs font-semibold"
                             >
                               <i className="fa-solid fa-link text-xs"></i>

@@ -1185,9 +1185,10 @@ function Upload() {
             className="mb-6 p-4 rounded-xl text-sm bg-[#C19A4A]/10 text-[#C19A4A] border border-[#C19A4A]/20 flex items-center gap-3"
           >
             <i className="fa-solid fa-arrow-up text-lg"></i>
-            <span>Your proof details have been pre-filled. Connect your wallet and click <strong>Submit On-chain</strong> to anchor this proof to Solana.</span>
+            <span>Connect your wallet and click <strong>Submit On-chain</strong> to anchor this proof to Solana.</span>
           </motion.div>
         )}
+
 
         {/* Wallet connection banner */}
         <AnimatePresence>
