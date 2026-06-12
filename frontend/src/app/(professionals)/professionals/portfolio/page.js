@@ -7,8 +7,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Player } from '@lottiefiles/react-lottie-player';
 import { faInstagram, faXTwitter, faLinkedinIn, faGithub } from '@fortawesome/free-brands-svg-icons';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { getUserProofs } from '@/utils/proofsApi';
+import { getUserProofs, deleteProof } from '@/utils/proofsApi';
 import { getProfile, getProfileById } from '@/utils/profileApi';
+
 
 
 // SKILLS PROCESSING ENGINE
@@ -665,8 +666,29 @@ const Portfolio = () => {
                               <span className="text-[10px] font-semibold hidden sm:inline">JSON</span>
                             </button>
                           )}
+                          {proof.status === 'portfolio_only' && (
+                            <button
+                              onClick={() => router.push(`/professionals/upload?upgradeProofId=${proof.id}`)}
+                              className="flex items-center gap-1 px-2 py-1.5 rounded bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors shrink-0"
+                              title="Submit this proof on-chain"
+                            >
+                              <i className="fa-solid fa-link text-xs"></i>
+                              <span className="text-[10px] font-semibold hidden sm:inline">On-chain</span>
+                            </button>
+                          )}
+
                           <button
-                            onClick={() => { if (window.confirm('Are you sure you want to delete this proof?')) { console.log('Delete proof:', proof.id); } }}
+                            onClick={async () => {
+                              if (window.confirm('Are you sure you want to delete this proof?')) {
+                                try {
+                                  await deleteProof(proof.id);
+                                  setProofs(prev => prev.filter(p => p.id !== proof.id));
+                                } catch (err) {
+                                  console.error('Delete failed:', err);
+                                  alert('Failed to delete proof. Please try again.');
+                                }
+                              }
+                            }}
                             className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
                             title="Delete proof"
                           >
@@ -674,6 +696,7 @@ const Portfolio = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                             </svg>
                           </button>
+
                         </div>
                       </div>
                     </div>

@@ -3,7 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Copy, X, ChevronUp, ChevronDown, Upload as UploadIcon } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { uploadProof, saveProofToPortfolio } from '@/utils/proofsApi';
+import { uploadProof, saveProofToPortfolio, getProof, updateProof } from '@/utils/proofsApi';
+
 import { extractDocumentData, supportsExtraction } from '@/utils/extractionApi';
 import { uploadDocumentWithMetadata } from '@/utils/pinataUpload';
 import { saveFormData, getFormData, clearFormData } from '@/utils/formPersistence';
@@ -15,6 +16,7 @@ import TransactionSignerModal from '@/components/shared/TransactionSignerModal';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import './upload.css';
+
 
 function Upload() {
   const { publicKey, connected, connectWallet } = useWallet();
@@ -59,6 +61,11 @@ function Upload() {
   const [extractedApiData, setExtractedApiData] = useState(null);
   const [pendingProofData, setPendingProofData] = useState(null);
   const [submissionResult, setSubmissionResult] = useState(null);
+
+  const [upgradeProofId, setUpgradeProofId] = useState(null);
+  const [isUpgradeMode, setIsUpgradeMode] = useState(false);
+
+
 
   const dropdownRef = useRef(null);
   const referenceFileInputRef = useRef(null);
@@ -373,9 +380,40 @@ function Upload() {
         setIsDropdownOpen(false);
       }
     };
+    const urlParams = new URLSearchParams(window.location.search);
+    const upgradeId = urlParams.get('upgradeProofId');
+    if (upgradeId) {
+      setUpgradeProofId(upgradeId);
+      setIsUpgradeMode(true);
+    }
+
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
+
+
+  useEffect(() => {
+    if (!upgradeProofId) return;
+    const loadUpgradeProof = async () => {
+      try {
+        const proof = await getProof(upgradeProofId);
+        if (proof) {
+          setProofType(proof.proof_type || '');
+          setProofName(proof.proof_name || '');
+          setSummary(proof.summary || '');
+          setReferenceLink(proof.reference_link || '');
+          setExtractedApiData(proof.extracted_data || null);
+          if (proof.proof_type) {
+            activeProofTypeRef.current = proof.proof_type;
+            setShowInstructions(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load proof for upgrade:', err);
+      }
+    };
+    loadUpgradeProof();
+  }, [upgradeProofId]);
 
   useEffect(() => {
     const saveTimeout = setTimeout(() => {
@@ -383,6 +421,7 @@ function Upload() {
     }, 1000);
     return () => clearTimeout(saveTimeout);
   }, [proofType, proofName, tags, summary, referenceLink]);
+
 
   const removeTag = (tagToRemove) => {
     setTags(tags.filter(tag => tag !== tagToRemove));
@@ -709,7 +748,12 @@ function Upload() {
       const uploadedProof = await uploadProof(proofDataWithIPFS, [], [referenceFiles[0]]);
       console.log('Proof saved to database:', uploadedProof.proof.id);
 
+      if (upgradeProofId) {
+        await updateProof(upgradeProofId, { status: 'upgraded' });
+      }
+
       // ✨ Extract and save smart tags
+
       try {
         console.log('Extracting smart tags...');
         const smartTags = await extractAndSaveSmartTags(uploadedProof.proof.id, {
@@ -1129,6 +1173,17 @@ function Upload() {
           </p>
         </motion.div>
 
+        {isUpgradeMode && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-4 rounded-xl text-sm bg-[#C19A4A]/10 text-[#C19A4A] border border-[#C19A4A]/20 flex items-center gap-3"
+          >
+            <i className="fa-solid fa-arrow-up text-lg"></i>
+            <span>Your proof details have been pre-filled. Connect your wallet and click <strong>Submit On-chain</strong> to anchor this proof to Solana.</span>
+          </motion.div>
+        )}
+
         {/* Wallet connection banner */}
         <AnimatePresence>
           {!connected && (
@@ -1152,6 +1207,8 @@ function Upload() {
             </motion.div>
           )}
         </AnimatePresence>
+
+
 
         {/* Get test tokens link */}
         <div className="mb-6 text-center">
