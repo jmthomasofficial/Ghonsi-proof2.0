@@ -62,8 +62,18 @@ function Upload() {
   const [pendingProofData, setPendingProofData] = useState(null);
   const [submissionResult, setSubmissionResult] = useState(null);
 
-  const [upgradeProofId, setUpgradeProofId] = useState(null);
-  const [isUpgradeMode, setIsUpgradeMode] = useState(false);
+  const [upgradeProofId] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('upgradeProofId');
+  });
+  const [isUpgradeMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !!new URLSearchParams(window.location.search).get('upgradeProofId');
+  });
+
+
+
+
 
 
 
@@ -380,14 +390,9 @@ function Upload() {
         setIsDropdownOpen(false);
       }
     };
-    const urlParams = new URLSearchParams(window.location.search);
-    const upgradeId = urlParams.get('upgradeProofId');
-    if (upgradeId) {
-      setUpgradeProofId(upgradeId);
-      setIsUpgradeMode(true);
-    }
 
     document.addEventListener('click', handleClickOutside);
+
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 

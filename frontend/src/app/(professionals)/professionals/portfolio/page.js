@@ -634,21 +634,42 @@ const Portfolio = () => {
 
                     <div className="bg-[#0B0F1B] rounded-lg p-3 border border-[#C19A4A]/20">
                       <div className="flex items-center justify-between gap-2">
+                        {/* On-chain section */}
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="text-gray-400 text-xs whitespace-nowrap">🔗 On-chain:</span>
                           {proof.blockchain_tx ? (
-                            <a href={`https://solscan.io/tx/${proof.blockchain_tx}?cluster=devnet`} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] font-mono text-xs hover:underline truncate">
-                              {proof.blockchain_tx.slice(0, 8)}...{proof.blockchain_tx.slice(-6)}
-                            </a>
+                            <>
+                              <span className="text-gray-400 text-xs whitespace-nowrap">🔗 On-chain:</span>
+                              <a
+                                href={`https://solscan.io/tx/${proof.blockchain_tx}?cluster=devnet`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#C19A4A] font-mono text-xs hover:underline truncate"
+                              >
+                                {proof.blockchain_tx.slice(0, 8)}...{proof.blockchain_tx.slice(-6)}
+                              </a>
+                            </>
+                          ) : proof.status === 'portfolio_only' ? (
+                            <button
+                              onClick={() => router.push(`/professionals/upload?upgradeProofId=${proof.id}`)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors text-xs font-semibold"
+                            >
+                              <i className="fa-solid fa-link text-xs"></i>
+                              Submit On-chain
+                            </button>
                           ) : (
                             <span className="text-gray-500 text-xs">Not submitted</span>
                           )}
                         </div>
 
+                        {/* Action buttons */}
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {(proof.file_ipfs_url || proof.files?.[0]?.file_url) && (
                             <button
-                              onClick={() => setSelectedFile({ file_ipfs_url: proof.files?.[0]?.file_url || proof.file_ipfs_url, mime_type: proof.files?.[0]?.mime_type, proof_name: proof.proof_name })}
+                              onClick={() => setSelectedFile({
+                                file_ipfs_url: proof.files?.[0]?.file_url || proof.file_ipfs_url,
+                                mime_type: proof.files?.[0]?.mime_type,
+                                proof_name: proof.proof_name,
+                              })}
                               className="flex items-center gap-1 px-2 py-1.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-colors shrink-0"
                               title="View uploaded document"
                             >
@@ -656,6 +677,7 @@ const Portfolio = () => {
                               <span className="text-[10px] font-semibold hidden sm:inline">PDF</span>
                             </button>
                           )}
+
                           {(proof.metadata_ipfs_url || proof.extracted_data) && (
                             <button
                               onClick={() => setSelectedProof(proof)}
@@ -664,16 +686,6 @@ const Portfolio = () => {
                             >
                               <FileText size={14} />
                               <span className="text-[10px] font-semibold hidden sm:inline">JSON</span>
-                            </button>
-                          )}
-                          {proof.status === 'portfolio_only' && (
-                            <button
-                              onClick={() => router.push(`/professionals/upload?upgradeProofId=${proof.id}`)}
-                              className="flex items-center gap-1 px-2 py-1.5 rounded bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors shrink-0"
-                              title="Submit this proof on-chain"
-                            >
-                              <i className="fa-solid fa-link text-xs"></i>
-                              <span className="text-[10px] font-semibold hidden sm:inline">On-chain</span>
                             </button>
                           )}
 
@@ -696,7 +708,6 @@ const Portfolio = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                             </svg>
                           </button>
-
                         </div>
                       </div>
                     </div>
