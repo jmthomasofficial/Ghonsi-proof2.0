@@ -300,7 +300,7 @@ app.post('/api/prepare-mint', createSolanaPaymentMiddleware({ amount: '200000', 
     const programAuthorityPda = deriveProgramAuthorityPda(programId);
 
     const tx = await program.methods
-      .submitProof(proofId, title, ipfsUri, proofType)
+      .submitProof(proofId, ipfsUri)
       .accounts({
         owner: ownerPublicKey,
         proof: proofPda,
@@ -402,7 +402,7 @@ app.post('/api/submit-proof', async (req, res) => {
 
     // 4 args — description stays off-chain in Supabase
     const tx = await program.methods
-      .submitProof(proofId, title, ipfsUri, proofType)
+      .submitProof(proofId, ipfsUri)
       .accounts({
         owner: ownerPublicKey,
         proof: proofPda,
@@ -420,6 +420,100 @@ app.post('/api/submit-proof', async (req, res) => {
 
   } catch (error) {
     console.error('[server] submit-proof error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ───────────────────────────────────────────────────────────────────────────
+// POST /api/admin/verify-proof
+// Admin verifies a pending proof on-chain and updates Supabase status.
+// ───────────────────────────────────────────────────────────────────────────
+app.post('/api/admin/verify-proof', async (req, res) => {
+  const { proofPda, proofId } = req.body;
+
+  if (!proofPda || !proofId) {
+    return res.status(400).json({ error: 'proofPda and proofId are required' });
+  }
+
+  try {
+    const { program, adminKeypair, programAuthorityPda } = getProgram();
+    const proofPublicKey = new PublicKey(proofPda);
+
+    const tx = await program.methods
+      .verifyProof()
+      .accounts({
+        proof: proofPublicKey,
+        admin: adminKeypair.publicKey,
+        programAuthority: programAuthorityPda,
+      })
+      .signers([adminKeypair])
+      .rpc();
+
+    // Update Supabase
+    const { error: dbError } = await supabase
+      .from('proofs')
+      .update({ status: 'verified', verified_at: new Date().toISOString() })
+      .eq('proof_id', proofId);
+
+    if (dbError) {
+      console.warn('[verify-proof] on-chain ok but Supabase update failed:', dbError.message);
+    }
+
+    console.log(`[verify-proof] verified proof ${proofId} | tx: ${tx}`);
+    res.json({ success: true, tx, proofPda });
+  } catch (error) {
+    console.error('[verify-proof] error:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ───────────────────────────────────────────────────────────────────────────
+// POST /api/admin/reject-proof
+// Admin rejects a pending proof on-chain (reason emitted as log) and updates Supabase.
+// ───────────────────────────────────────────────────────────────────────────
+app.post('/api/admin/reject-proof', async (req, res) => {
+  const { proofPda, proofId, reason } = req.body;
+
+  if (!proofPda || !proofId || !reason) {
+    return res.status(400).json({ error: 'proofPda, proofId, and reason are required' });
+  }
+
+  if (reason.length > 200) {
+    return res.status(400).json({ error: 'Reason must be 200 characters or fewer' });
+  }
+
+  try {
+    const { program, adminKeypair, programAuthorityPda } = getProgram();
+    const proofPublicKey = new PublicKey(proofPda);
+
+    const tx = await program.methods
+      .rejectProof(reason)
+      .accounts({
+        proof: proofPublicKey,
+        admin: adminKeypair.publicKey,
+        programAuthority: programAuthorityPda,
+      })
+      .signers([adminKeypair])
+      .rpc();
+
+    // Update Supabase — reason stored off-chain only
+    const { error: dbError } = await supabase
+      .from('proofs')
+      .update({
+        status: 'rejected',
+        rejection_reason: reason,
+        rejected_at: new Date().toISOString(),
+      })
+      .eq('proof_id', proofId);
+
+    if (dbError) {
+      console.warn('[reject-proof] on-chain ok but Supabase update failed:', dbError.message);
+    }
+
+    console.log(`[reject-proof] rejected proof ${proofId} | reason: ${reason} | tx: ${tx}`);
+    res.json({ success: true, tx, proofPda });
+  } catch (error) {
+    console.error('[reject-proof] error:', error.message);
     res.status(500).json({ error: error.message });
   }
 });
@@ -522,7 +616,7 @@ app.post('/api/migrate-to-mainnet', async (req, res) => {
 
         // 4 args — description stays off-chain in Supabase
         const tx = await program.methods
-          .submitProof(proofId, title, ipfsUri, proofType)
+          .submitProof(proofId, ipfsUri)
           .accounts({
             owner: ownerPublicKey,
             proof: proofPda,

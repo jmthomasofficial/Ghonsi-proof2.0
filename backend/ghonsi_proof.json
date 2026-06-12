@@ -1,0 +1,895 @@
+{
+  "address": "8v4agLPGyyKh3WAjuy5rifgMu3JxmKnf9azw9QjM8YYp",
+  "metadata": {
+    "name": "ghonsi_proof",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "add_admin",
+      "discriminator": [
+        177,
+        236,
+        33,
+        205,
+        124,
+        152,
+        55,
+        186
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "new_admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "close_proof",
+      "docs": [
+        "Owner reclaims rent from a Rejected or Revoked proof.",
+        "Anchor's `close = owner` constraint sweeps the lamports automatically."
+      ],
+      "discriminator": [
+        64,
+        76,
+        168,
+        8,
+        126,
+        109,
+        164,
+        179
+      ],
+      "accounts": [
+        {
+          "name": "proof",
+          "docs": [
+            "`has_one = owner` ensures only the real owner can close.",
+            "`close = owner` sweeps lamports back to owner after the ix."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "proof"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize",
+      "docs": [
+        "One-time setup. Stores the primary admin and initialises the authority PDA.",
+        "collection_mint param kept for ABI compatibility but no longer used for",
+        "NFT minting — stored as a spare field in case it's needed later."
+      ],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "collection_mint",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "reject_proof",
+      "docs": [
+        "reason is logged as a program event only — not stored on-chain."
+      ],
+      "discriminator": [
+        47,
+        42,
+        1,
+        111,
+        46,
+        221,
+        227,
+        107
+      ],
+      "accounts": [
+        {
+          "name": "proof",
+          "writable": true
+        },
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "remove_admin",
+      "discriminator": [
+        74,
+        202,
+        71,
+        106,
+        252,
+        31,
+        72,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "admin_to_remove",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "reset_authority",
+      "docs": [
+        "Transfer primary-admin seat to a new address.",
+        "Clears the secondary-admin list so the new owner starts fresh."
+      ],
+      "discriminator": [
+        205,
+        155,
+        110,
+        143,
+        111,
+        133,
+        80,
+        142
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "revoke_proof",
+      "docs": [
+        "Primary admin revokes any proof regardless of current status.",
+        "No token to thaw — just updates the PDA status."
+      ],
+      "discriminator": [
+        59,
+        117,
+        210,
+        117,
+        75,
+        24,
+        100,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "proof",
+          "writable": true
+        },
+        {
+          "name": "admin",
+          "docs": [
+            "Must be primary admin — validated in instruction body."
+          ],
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_collection",
+      "docs": [
+        "Update the stored collection_mint field (kept for future use)."
+      ],
+      "discriminator": [
+        192,
+        254,
+        206,
+        76,
+        168,
+        182,
+        59,
+        223
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_collection_mint",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_paused",
+      "docs": [
+        "Emergency pause / unpause. Blocks submit_proof, verify_proof, reject_proof",
+        "while active. Admin setup instructions are intentionally not blocked so",
+        "you can still respond to incidents."
+      ],
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "submit_proof",
+      "docs": [
+        "Owner submits a proof PDA and pays rent themselves.",
+        "Admin co-signs to verify the submission is authorised.",
+        "",
+        "What lives on-chain (public, permanent):",
+        "owner, ipfs_cid (Arweave TX ID), status, submission_date",
+        "",
+        "What stays off-chain (Supabase + Pinata):",
+        "proof_name, proof_type, summary  → Supabase",
+        "full IPFS URL                    → Supabase file_ipfs_url column",
+        "rejection_reason                 → Supabase + program log",
+        "uploaded file                    → Pinata/IPFS, gated by your request system"
+      ],
+      "discriminator": [
+        54,
+        241,
+        46,
+        84,
+        4,
+        212,
+        46,
+        94
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "The owner — pays rent and co-signs to prove wallet ownership and consent."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "proof",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  111,
+                  102
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "arg",
+                "path": "proof_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "program_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "docs": [
+            "Admin co-signs to authorise the submission. Pays nothing."
+          ],
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "proof_id",
+          "type": "string"
+        },
+        {
+          "name": "ipfs_cid",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "verify_proof",
+      "discriminator": [
+        217,
+        211,
+        191,
+        110,
+        144,
+        13,
+        186,
+        98
+      ],
+      "accounts": [
+        {
+          "name": "proof",
+          "writable": true
+        },
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "program_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "ProgramAuthority",
+      "discriminator": [
+        38,
+        198,
+        188,
+        60,
+        171,
+        210,
+        169,
+        38
+      ]
+    },
+    {
+      "name": "Proof",
+      "discriminator": [
+        163,
+        35,
+        13,
+        71,
+        15,
+        128,
+        63,
+        82
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "IdTooLong",
+      "msg": "Proof ID too long (max 32 characters)"
+    },
+    {
+      "code": 6001,
+      "name": "CidTooLong",
+      "msg": "IPFS CID too long (max 43 characters)"
+    },
+    {
+      "code": 6002,
+      "name": "ReasonTooLong",
+      "msg": "Rejection reason too long (max 200 characters)"
+    },
+    {
+      "code": 6003,
+      "name": "Unauthorized",
+      "msg": "Unauthorized: caller is not an admin or not the primary admin"
+    },
+    {
+      "code": 6004,
+      "name": "ProofAlreadyProcessed",
+      "msg": "Proof has already been verified or rejected"
+    },
+    {
+      "code": 6005,
+      "name": "MaxAdminsReached",
+      "msg": "Maximum number of admins reached (10)"
+    },
+    {
+      "code": 6006,
+      "name": "AlreadyAdmin",
+      "msg": "This address is already an admin"
+    },
+    {
+      "code": 6007,
+      "name": "AdminNotFound",
+      "msg": "Admin not found"
+    },
+    {
+      "code": 6008,
+      "name": "CannotRemovePrimaryAdmin",
+      "msg": "Cannot remove the primary admin"
+    },
+    {
+      "code": 6009,
+      "name": "ProgramPaused",
+      "msg": "Program is currently paused"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidCollectionMint",
+      "msg": "Collection mint does not match the one stored in program authority"
+    },
+    {
+      "code": 6011,
+      "name": "CannotCloseActiveProof",
+      "msg": "Can only close a Rejected or Revoked proof"
+    }
+  ],
+  "types": [
+    {
+      "name": "ProgramAuthority",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "primary_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin_count",
+            "type": "u8"
+          },
+          {
+            "name": "admins",
+            "type": {
+              "array": [
+                "pubkey",
+                10
+              ]
+            }
+          },
+          {
+            "name": "collection_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Proof",
+      "docs": [
+        "What lives on-chain — the minimal public trust record.",
+        "",
+        "Bytes breakdown:",
+        "owner:              32",
+        "ipfs_cid:         4+43 = 47   (Arweave TX ID, 43 chars)",
+        "status:              1",
+        "submission_date:     8",
+        "bump:                1",
+        "─────────────────────",
+        "Total:             89 bytes  (+8 discriminator = 97)",
+        "",
+        "NOT stored on-chain (privacy model):",
+        "proof_name, proof_type  → Supabase",
+        "full IPFS URL           → Supabase file_ipfs_url column",
+        "work_description        → Supabase summary column (behind request gate)",
+        "rejection_reason        → Supabase + program log (emitted by reject_proof)",
+        "verified_by, verification_date → Supabase only (status alone is the",
+        "on-chain trust signal; who/when verified lives off-chain)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "ipfs_cid",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "ProofStatus"
+              }
+            }
+          },
+          {
+            "name": "submission_date",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProofStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Pending"
+          },
+          {
+            "name": "Verified"
+          },
+          {
+            "name": "Rejected"
+          },
+          {
+            "name": "Revoked"
+          }
+        ]
+      }
+    }
+  ]
+}
