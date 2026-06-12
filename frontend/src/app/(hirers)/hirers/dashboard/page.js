@@ -199,8 +199,8 @@ const DashboardHirers = () => {
                 </button>
               )}
               <button 
-                onClick={() => router.push('/jobs')}
-                className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
+                  onClick={() => router.push('/hirers/request')}
+                  className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Post New Job
@@ -313,7 +313,7 @@ const DashboardHirers = () => {
                     <Briefcase className="w-12 h-12 text-white/20 mx-auto mb-3" />
                     <p className="text-white/60 text-sm mb-4">No active jobs yet</p>
                     <button 
-                      onClick={() => router.push('/jobs')}
+                      onClick={() => router.push('/hirers/request')}
                       className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-semibold px-6 py-2.5 rounded-lg transition-all inline-flex items-center gap-2"
                     >
                       <Plus className="w-4 h-4" />
@@ -467,7 +467,7 @@ const DashboardHirers = () => {
                   <h3 className="text-lg font-medium text-white mb-2">No jobs posted yet</h3>
                   <p className="text-white/60 text-sm mb-6">Start by posting your first job to find talented professionals</p>
                   <button 
-                    onClick={() => router.push('/jobs')}
+                    onClick={() => router.push('/hirers/request')}
                     className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-bold px-6 py-3 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 inline-flex items-center gap-2"
                   >
                     <Plus className="w-4 h-4" />

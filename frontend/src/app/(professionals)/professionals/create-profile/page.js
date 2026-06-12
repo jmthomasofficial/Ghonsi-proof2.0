@@ -399,7 +399,7 @@ function CreateProfile() {
     <>
       <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white font-sans selection:bg-[#C19A4A] selection:text-black">
         <main className="flex-grow max-w-full mx-auto px-6 py-8">
-          <a href="/dashboard" className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1 font-light tracking-wide mt-[75px]">
+          <a href="/professionals/dashboard" className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1 font-light tracking-wide mt-[75px]">
             <ArrowLeft className="w-4 h-4" />
             Back to Dashboard
           </a>
@@ -459,7 +459,7 @@ function CreateProfile() {
                 onClick={() => {
                 const nextRoute = isEditMode
   ? '/professionals/dashboard'
-  : '/hirers/domain-questions';
+  : '/professionals/domain-questions';
 
 router.push(nextRoute);
                 }} 
@@ -810,7 +810,7 @@ router.push(nextRoute);
                 </button>
 
                 <div className="flex items-center gap-6">
-                  <button type="button" className="text-[#C19A4A] hover:text-[#A8863D] text-sm font-medium transition-colors">Cancel</button>
+                  <button type="button" onClick={() => router.push('/professionals/dashboard')} className="text-[#C19A4A] hover:text-[#A8863D] text-sm font-medium transition-colors">Cancel</button>
                   <button 
                     type="button" 
                     onClick={handleNext} 

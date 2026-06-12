@@ -400,7 +400,7 @@ const ProfileSection = ({ user, profile, onProfileUpdate }) => {
         <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#C19A4A]/30 to-transparent mb-5" />
 
         <button
-          onClick={() => router.push('/createProfile')}
+          onClick={() => router.push('/professionals/create-profile')}
           className="w-full py-3 rounded-xl border border-[#C19A4A]/50 text-[#C19A4A] text-sm font-semibold hover:bg-gradient-to-r hover:from-[#C19A4A] hover:to-[#d9b563] hover:text-[#0B0F1B] hover:border-transparent hover:shadow-[0_0_24px_rgba(193,154,74,0.35)] transition-all duration-300 active:scale-[0.98]"
         >
           {profile?.display_name ? 'Edit Profile Details' : 'Create Profile'}
@@ -492,7 +492,7 @@ const RecentProofs = ({ proofs, onProofClick }) => {
     <div className="space-y-3">
       <div className="flex justify-between items-center px-1">
         <SectionTitle>Recent Proofs</SectionTitle>
-        <button onClick={() => router.push('/portfolio')} className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors">
+        <button onClick={() => router.push('/professionals/portfolio')} className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors">
           View All
         </button>
       </div>
@@ -555,7 +555,7 @@ const MyMiniMe = () => {
           </button>
 
           <button
-            onClick={() => router.push('/mini-them-handover')}
+            onClick={() => router.push('/professionals/mini-them-handover')}
             className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 flex items-center justify-center gap-2"
           >
             <Bot size={18} />
@@ -622,7 +622,7 @@ function Dashboard() {
       // Check user type - redirect hirers to their dashboard
       const userProfile = await getProfile(currentUser.id);
       if (userProfile?.user_type === 'hirer') {
-        router.push('/dashboardHirers');
+        router.push('/hirers/dashboard');
         return;
       }
       

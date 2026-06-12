@@ -516,7 +516,7 @@ const Portfolio = () => {
                 <FileText size={48} className="text-gray-600 mx-auto mb-4" />
                 <h3 className="text-xl font-bold mb-2">No Proofs Yet</h3>
                 <p className="text-gray-400 mb-6">Start building your on-chain portfolio by uploading your first proof.</p>
-                <button onClick={() => router.push('/upload')} className="px-6 py-3 bg-[#C19A4A] text-[#0B0F1B] rounded-lg font-semibold hover:bg-[#d4af37] transition-colors">
+                <button onClick={() => router.push('/professionals/upload')} className="px-6 py-3 bg-[#C19A4A] text-[#0B0F1B] rounded-lg font-semibold hover:bg-[#d4af37] transition-colors">
                   Upload Your First Proof
                 </button>
               </div>
@@ -734,7 +734,7 @@ const Portfolio = () => {
                     <><Share2 size={14} /><span className="hidden sm:inline">Share Portfolio</span><span className="sm:hidden">Share</span></>
                   )}
                 </button>
-                <button onClick={() => router.push('/upload')} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-black text-xs font-semibold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all flex items-center gap-1.5">
+                <button onClick={() => router.push('/professionals/upload')} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-black text-xs font-semibold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all flex items-center gap-1.5">
                   <Plus size={14} />
                   <span className="hidden sm:inline">Add New Proof</span>
                   <span className="sm:hidden">Add</span>
