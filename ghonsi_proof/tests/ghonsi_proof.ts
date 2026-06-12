@@ -401,7 +401,6 @@ describe("ghonsi_proof", () => {
       assert.equal(proofData.title, "Test Proof");
       assert.ok(proofData.owner.equals(user1.publicKey));
       assert.deepEqual(proofData.status, { pending: {} });
-      assert.equal(proofData.verificationDate.toNumber(), 0);
     });
 
     it("secondary admin can also mint a proof", async () => {
@@ -539,8 +538,6 @@ describe("ghonsi_proof", () => {
 
       const proofData = await program.account.proof.fetch(proofKey1);
       assert.deepEqual(proofData.status, { verified: {} });
-      assert.ok(proofData.verifiedBy.equals(primaryAdmin.publicKey));
-      assert.isAbove(proofData.verificationDate.toNumber(), 0);
     });
 
     it("cannot verify an already-processed proof", async () => {
@@ -781,7 +778,6 @@ describe("ghonsi_proof", () => {
 
       const proofData = await program.account.proof.fetch(revokeProofKey);
       assert.deepEqual(proofData.status, { revoked: {} });
-      assert.ok(proofData.verifiedBy.equals(primaryAdmin.publicKey));
     });
 
     it("secondary admin cannot revoke (primary only)", async () => {

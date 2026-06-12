@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("CFerqKEGdrVfUrC1GDSRTsPpW9DjrQtqJnYycSNjQb3i");
+declare_id!("8v4agLPGyyKh3WAjuy5rifgMu3JxmKnf9azw9QjM8YYp");
 
 pub const PROOF_SEED: &[u8] = b"proof";
 
@@ -134,7 +134,7 @@ pub mod ghonsi_proof {
     /// Admin co-signs to verify the submission is authorised.
     ///
     /// What lives on-chain (public, permanent):
-    ///   owner, ipfs_cid (raw IPFS CID / future Arweave TX ID), status, timestamps, verified_by
+    ///   owner, ipfs_cid (Arweave TX ID), status, submission_date
     ///
     /// What stays off-chain (Supabase + Pinata):
     ///   proof_name, proof_type, summary  → Supabase
@@ -156,7 +156,7 @@ pub mod ghonsi_proof {
         require!(is_admin, ErrorCode::Unauthorized);
 
         require!(proof_id.len() <= 32, ErrorCode::IdTooLong);
-        require!(ipfs_cid.len() <= 59, ErrorCode::CidTooLong);
+        require!(ipfs_cid.len() <= 43, ErrorCode::CidTooLong);
 
         let clock = Clock::get()?;
         let proof = &mut ctx.accounts.proof;
@@ -164,8 +164,6 @@ pub mod ghonsi_proof {
         proof.ipfs_cid = ipfs_cid;
         proof.status = ProofStatus::Pending;
         proof.submission_date = clock.unix_timestamp;
-        proof.verification_date = 0;
-        proof.verified_by = Pubkey::default();
         proof.bump = ctx.bumps.proof;
 
         msg!("Proof submitted for owner: {}", proof.owner);
@@ -181,15 +179,12 @@ pub mod ghonsi_proof {
             .any(|i| authority.admins[i as usize] == caller);
         require!(is_admin, ErrorCode::Unauthorized);
 
-        let clock = Clock::get()?;
         let proof = &mut ctx.accounts.proof;
         require!(
             proof.status == ProofStatus::Pending,
             ErrorCode::ProofAlreadyProcessed
         );
         proof.status = ProofStatus::Verified;
-        proof.verification_date = clock.unix_timestamp;
-        proof.verified_by = ctx.accounts.admin.key();
         msg!("Proof verified for owner: {} by {}", proof.owner, ctx.accounts.admin.key());
         Ok(())
     }
@@ -205,15 +200,12 @@ pub mod ghonsi_proof {
             .any(|i| authority.admins[i as usize] == caller);
         require!(is_admin, ErrorCode::Unauthorized);
 
-        let clock = Clock::get()?;
         let proof = &mut ctx.accounts.proof;
         require!(
             proof.status == ProofStatus::Pending,
             ErrorCode::ProofAlreadyProcessed
         );
         proof.status = ProofStatus::Rejected;
-        proof.verification_date = clock.unix_timestamp;
-        proof.verified_by = ctx.accounts.admin.key();
 
         // Reason emitted as log only — your backend reads it from tx logs and
         // saves it to Supabase. Zero rent cost, same auditability.
@@ -231,11 +223,8 @@ pub mod ghonsi_proof {
             ErrorCode::Unauthorized
         );
 
-        let clock = Clock::get()?;
         let proof = &mut ctx.accounts.proof;
         proof.status = ProofStatus::Revoked;
-        proof.verification_date = clock.unix_timestamp;
-        proof.verified_by = ctx.accounts.admin.key();
 
         msg!("Proof revoked for owner: {} by primary admin", proof.owner);
         Ok(())
@@ -382,30 +371,28 @@ pub struct CloseProof<'info> {
 ///
 /// Bytes breakdown:
 ///   owner:              32
-///   ipfs_cid:         4+59 = 63   (raw IPFS CID or future Arweave TX ID, max 59 chars)
+///   ipfs_cid:         4+43 = 47   (Arweave TX ID, 43 chars)
 ///   status:              1
 ///   submission_date:     8
-///   verification_date:   8
-///   verified_by:        32
 ///   bump:                1
 ///   ─────────────────────
-///   Total:            ~145 bytes  (+8 discriminator = 153)
+///   Total:             89 bytes  (+8 discriminator = 97)
 ///
 /// NOT stored on-chain (privacy model):
 ///   proof_name, proof_type  → Supabase
 ///   full IPFS URL           → Supabase file_ipfs_url column
 ///   work_description        → Supabase summary column (behind request gate)
 ///   rejection_reason        → Supabase + program log (emitted by reject_proof)
+///   verified_by, verification_date → Supabase only (status alone is the
+///   on-chain trust signal; who/when verified lives off-chain)
 #[account]
 #[derive(InitSpace)]
 pub struct Proof {
     pub owner: Pubkey,
-    #[max_len(59)]
+    #[max_len(43)]
     pub ipfs_cid: String,
     pub status: ProofStatus,
     pub submission_date: i64,
-    pub verification_date: i64,
-    pub verified_by: Pubkey,
     pub bump: u8,
 }
 
@@ -445,7 +432,7 @@ impl Default for ProofStatus {
 pub enum ErrorCode {
     #[msg("Proof ID too long (max 32 characters)")]
     IdTooLong,
-    #[msg("IPFS CID too long (max 59 characters)")]
+    #[msg("IPFS CID too long (max 43 characters)")]
     CidTooLong,
     #[msg("Rejection reason too long (max 200 characters)")]
     ReasonTooLong,
