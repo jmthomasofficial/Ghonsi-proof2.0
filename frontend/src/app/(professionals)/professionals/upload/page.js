@@ -3,7 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Copy, X, ChevronUp, ChevronDown, Upload as UploadIcon } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { uploadProof, saveProofToPortfolio } from '@/utils/proofsApi';
+import { uploadProof, saveProofToPortfolio, getProof, updateProof } from '@/utils/proofsApi';
+
 import { extractDocumentData, supportsExtraction } from '@/utils/extractionApi';
 import { uploadDocumentWithMetadata } from '@/utils/pinataUpload';
 import { saveFormData, getFormData, clearFormData } from '@/utils/formPersistence';
@@ -15,6 +16,7 @@ import TransactionSignerModal from '@/components/shared/TransactionSignerModal';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import './upload.css';
+
 
 function Upload() {
   const { publicKey, connected, connectWallet } = useWallet();
@@ -38,6 +40,7 @@ function Upload() {
   const [showPendingModal, setShowPendingModal] = useState(false);
   const [showSubmittedModal, setShowSubmittedModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [saveMode, setSaveMode] = useState('onchain');
   const [isSavingPortfolio, setIsSavingPortfolio] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [supportingError, setSupportingError] = useState('');
@@ -58,6 +61,21 @@ function Upload() {
   const [extractedApiData, setExtractedApiData] = useState(null);
   const [pendingProofData, setPendingProofData] = useState(null);
   const [submissionResult, setSubmissionResult] = useState(null);
+
+  const [upgradeProofId] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('upgradeProofId');
+  });
+  const [isUpgradeMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !!new URLSearchParams(window.location.search).get('upgradeProofId');
+  });
+
+
+
+
+
+
 
   const dropdownRef = useRef(null);
   const referenceFileInputRef = useRef(null);
@@ -372,9 +390,35 @@ function Upload() {
         setIsDropdownOpen(false);
       }
     };
+
     document.addEventListener('click', handleClickOutside);
+
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
+
+
+  useEffect(() => {
+    if (!upgradeProofId) return;
+    const loadUpgradeProof = async () => {
+      try {
+        const proof = await getProof(upgradeProofId);
+        if (proof) {
+          setProofType(proof.proof_type || '');
+          setProofName(proof.proof_name || '');
+          setSummary(proof.summary || '');
+          setReferenceLink(proof.reference_link || '');
+          setExtractedApiData(proof.extracted_data || null);
+          if (proof.proof_type) {
+            activeProofTypeRef.current = proof.proof_type;
+            setShowInstructions(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load proof for upgrade:', err);
+      }
+    };
+    loadUpgradeProof();
+  }, [upgradeProofId]);
 
   useEffect(() => {
     const saveTimeout = setTimeout(() => {
@@ -382,6 +426,7 @@ function Upload() {
     }, 1000);
     return () => clearTimeout(saveTimeout);
   }, [proofType, proofName, tags, summary, referenceLink]);
+
 
   const removeTag = (tagToRemove) => {
     setTags(tags.filter(tag => tag !== tagToRemove));
@@ -467,6 +512,7 @@ function Upload() {
 
   const handleSaveToPortfolio = async (e) => {
     e.preventDefault();
+    setSaveMode('portfolio');
     setUploadError('');
     let hasError = false;
 
@@ -517,6 +563,7 @@ function Upload() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaveMode('onchain');
     setUploadError('');
     let hasError = false;
 
@@ -706,7 +753,12 @@ function Upload() {
       const uploadedProof = await uploadProof(proofDataWithIPFS, [], [referenceFiles[0]]);
       console.log('Proof saved to database:', uploadedProof.proof.id);
 
+      if (upgradeProofId) {
+        await updateProof(upgradeProofId, { status: 'upgraded' });
+      }
+
       // ✨ Extract and save smart tags
+
       try {
         console.log('Extracting smart tags...');
         const smartTags = await extractAndSaveSmartTags(uploadedProof.proof.id, {
@@ -1126,6 +1178,18 @@ function Upload() {
           </p>
         </motion.div>
 
+        {isUpgradeMode && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-4 rounded-xl text-sm bg-[#C19A4A]/10 text-[#C19A4A] border border-[#C19A4A]/20 flex items-center gap-3"
+          >
+            <i className="fa-solid fa-arrow-up text-lg"></i>
+            <span>Connect your wallet and click <strong>Submit On-chain</strong> to anchor this proof to Solana.</span>
+          </motion.div>
+        )}
+
+
         {/* Wallet connection banner */}
         <AnimatePresence>
           {!connected && (
@@ -1149,6 +1213,8 @@ function Upload() {
             </motion.div>
           )}
         </AnimatePresence>
+
+
 
         {/* Get test tokens link */}
         <div className="mb-6 text-center">
@@ -1564,9 +1630,14 @@ function Upload() {
                   <div className="absolute inset-0 border-4 border-white/5 rounded-full"></div>
                   <div className="absolute inset-0 border-4 border-[#C19A4A] rounded-full border-t-transparent animate-spin"></div>
                 </div>
-                <h3 className="text-xl font-bold mb-2 text-white relative z-10">Submitting Proof...</h3>
+                <h3 className="text-xl font-bold mb-2 text-white relative z-10">
+                  {saveMode === 'portfolio' ? 'Saving to Portfolio...' : 'Submitting Proof...'}
+                </h3>
                 <p className="text-gray-400 text-xs leading-relaxed relative z-10">
-                  Uploading to IPFS and anchoring on-chain.<br />This may take a few moments.
+                  {saveMode === 'portfolio'
+                    ? 'Saving your proof to your portfolio.'
+                    : <>Uploading to IPFS and anchoring on-chain.<br />This may take a few moments.</>
+                  }
                 </p>
               </div>
             </motion.div>
@@ -1607,12 +1678,19 @@ function Upload() {
                   >
                     <i className="fa-solid fa-check-circle text-green-400 text-3xl"></i>
                   </motion.div>
-                  <h3 className="text-xl font-bold text-white mb-1">Proof Submitted!</h3>
-                  <p className="text-gray-400 text-xs">Your proof is now on-chain and stored on IPFS.</p>
+                  <h3 className="text-xl font-bold text-white mb-1">
+                    {submissionResult?.portfolioOnly ? 'Saved to Portfolio!' : 'Proof Submitted!'}
+                  </h3>
+                  <p className="text-gray-400 text-xs">
+                    {submissionResult?.portfolioOnly
+                      ? 'Your proof has been saved to your portfolio.'
+                      : 'Your proof is now on-chain and stored on IPFS.'
+                    }
+                  </p>
                 </div>
 
                 <div className="relative z-10 space-y-2 mb-6">
-                  {submissionResult.txHash && (
+                  {!submissionResult?.portfolioOnly && submissionResult.txHash && (
                     <a
                       href={`https://solscan.io/tx/${submissionResult.txHash}?cluster=devnet`}
                       target="_blank"

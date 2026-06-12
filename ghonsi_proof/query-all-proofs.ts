@@ -8,20 +8,27 @@ async function main() {
   anchor.setProvider(provider);
   const program = anchor.workspace.GhonsiProof as Program<GhonsiProof>;
 
-  console.log("\n🔍 Fetching all your proofs...\n");
+  // Optional: filter by owner wallet — pass a pubkey as CLI arg, else fetch all
+  const ownerArg = process.argv[2];
+  let filters: any[] = [];
 
-  // Fetch all proof accounts owned by your wallet
-  const proofs = await program.account.proof.all([
-    {
+  if (ownerArg) {
+    // owner field is at bytes 8 (discriminator) in the account data
+    filters = [{
       memcmp: {
-        offset: 8 + 32, // Skip discriminator (8) + mint pubkey (32)
-        bytes: provider.wallet.publicKey.toBase58(),
+        offset: 8,
+        bytes: ownerArg,
       }
-    }
-  ]);
+    }];
+    console.log(`\n🔍 Fetching proofs for owner: ${ownerArg}\n`);
+  } else {
+    console.log("\n🔍 Fetching ALL proof accounts...\n");
+  }
+
+  const proofs = await program.account.proof.all(filters);
 
   if (proofs.length === 0) {
-    console.log("❌ No proofs found for your wallet.");
+    console.log("❌ No proofs found.");
     return;
   }
 
@@ -31,28 +38,15 @@ async function main() {
   proofs.forEach((proof, index) => {
     const data = proof.account;
     const status = Object.keys(data.status)[0];
-    
-    console.log(`\n${index + 1}. ${data.title}`);
+
+    console.log(`\n${index + 1}.`);
     console.log("─".repeat(80));
-    console.log(`   Proof ID: ${data.proofId}`);
-    console.log(`   Type: ${data.proofType}`);
-    console.log(`   Status: ${status.toUpperCase()}`);
-    console.log(`   Owner: ${data.owner.toBase58()}`);
-    console.log(`   NFT Mint: ${data.mint.toBase58()}`);
-    console.log(`   Submitted: ${new Date(data.submissionDate.toNumber() * 1000).toLocaleString()}`);
-    console.log(`   Description: ${data.workDescription.substring(0, 100)}...`);
-    console.log(`   PDA Address: ${proof.publicKey.toBase58()}`);
-    
-    if (status === 'verified' || status === 'rejected') {
-      console.log(`   Verified By: ${data.verifiedBy.toBase58()}`);
-      console.log(`   Verification Date: ${new Date(data.verificationDate.toNumber() * 1000).toLocaleString()}`);
-      if (status === 'rejected') {
-        console.log(`   Rejection Reason: ${data.rejectionReason}`);
-      }
-    }
-    
-    console.log(`\n   🔍 View on Explorer:`);
-    console.log(`   https://explorer.solana.com/address/${proof.publicKey.toBase58()}?cluster=devnet`);
+    console.log(`   Owner:       ${data.owner.toBase58()}`);
+    console.log(`   Arweave CID: ${data.ipfsCid}`);
+    console.log(`   Status:      ${status.toUpperCase()}`);
+    console.log(`   Submitted:   ${new Date(data.submissionDate.toNumber() * 1000).toLocaleString()}`);
+    console.log(`   PDA:         ${proof.publicKey.toBase58()}`);
+    console.log(`   Explorer:    https://explorer.solana.com/address/${proof.publicKey.toBase58()}?cluster=devnet`);
   });
 
   console.log("\n" + "═".repeat(80) + "\n");

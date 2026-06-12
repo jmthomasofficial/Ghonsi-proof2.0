@@ -305,7 +305,7 @@ function CreateProfileHirers() {
         
         // Redirect to domain questions after 2 seconds
         setTimeout(() => {
-          router.push('/domain-questions');
+          router.push('/hirers/domain-questions');
         }, 2000);
       } catch (error) {
         console.error('Profile save error:', error);
@@ -337,7 +337,7 @@ function CreateProfileHirers() {
     <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white font-sans selection:bg-[#C19A4A] selection:text-black">
       <main className="flex-grow max-w-full mx-auto px-6 py-8">
         <button 
-          onClick={() => router.push('/dashboardHirers')} 
+          onClick={() => router.push('/hirers/dashboard')} 
           className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1 font-light tracking-wide mt-[75px]"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -398,7 +398,7 @@ function CreateProfileHirers() {
               {isEditMode ? 'Your company profile has been successfully updated.' : 'Your company profile is now live. Start posting jobs and finding talent.'}
             </p>
             <button 
-              onClick={() => router.push('/dashboardHirers')} 
+              onClick={() => router.push('/hirers/dashboard')} 
               className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-bold px-8 py-3.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 w-full max-w-xs flex items-center justify-center gap-2"
             >
               Go to Dashboard <ArrowRight className="w-4 h-4" />
@@ -1054,7 +1054,7 @@ function CreateProfileHirers() {
               <div className="flex items-center gap-6">
                 <button 
                   type="button" 
-                  onClick={() => router.push('/job-marketplace')}
+                  onClick={() => router.push('/professionals/job-marketplace')}
                   className="text-[#C19A4A] hover:text-[#A8863D] text-sm font-medium transition-colors"
                 >
                   Cancel

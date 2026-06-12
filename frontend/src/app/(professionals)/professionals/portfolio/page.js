@@ -7,8 +7,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Player } from '@lottiefiles/react-lottie-player';
 import { faInstagram, faXTwitter, faLinkedinIn, faGithub } from '@fortawesome/free-brands-svg-icons';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { getUserProofs } from '@/utils/proofsApi';
+import { getUserProofs, deleteProof } from '@/utils/proofsApi';
 import { getProfile, getProfileById } from '@/utils/profileApi';
+
 
 
 // SKILLS PROCESSING ENGINE
@@ -515,7 +516,7 @@ const Portfolio = () => {
                 <FileText size={48} className="text-gray-600 mx-auto mb-4" />
                 <h3 className="text-xl font-bold mb-2">No Proofs Yet</h3>
                 <p className="text-gray-400 mb-6">Start building your on-chain portfolio by uploading your first proof.</p>
-                <button onClick={() => router.push('/upload')} className="px-6 py-3 bg-[#C19A4A] text-[#0B0F1B] rounded-lg font-semibold hover:bg-[#d4af37] transition-colors">
+                <button onClick={() => router.push('/professionals/upload')} className="px-6 py-3 bg-[#C19A4A] text-[#0B0F1B] rounded-lg font-semibold hover:bg-[#d4af37] transition-colors">
                   Upload Your First Proof
                 </button>
               </div>
@@ -633,21 +634,42 @@ const Portfolio = () => {
 
                     <div className="bg-[#0B0F1B] rounded-lg p-3 border border-[#C19A4A]/20">
                       <div className="flex items-center justify-between gap-2">
+                        {/* On-chain section */}
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="text-gray-400 text-xs whitespace-nowrap">🔗 On-chain:</span>
                           {proof.blockchain_tx ? (
-                            <a href={`https://solscan.io/tx/${proof.blockchain_tx}?cluster=devnet`} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] font-mono text-xs hover:underline truncate">
-                              {proof.blockchain_tx.slice(0, 8)}...{proof.blockchain_tx.slice(-6)}
-                            </a>
+                            <>
+                              <span className="text-gray-400 text-xs whitespace-nowrap">🔗 On-chain:</span>
+                              <a
+                                href={`https://solscan.io/tx/${proof.blockchain_tx}?cluster=devnet`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#C19A4A] font-mono text-xs hover:underline truncate"
+                              >
+                                {proof.blockchain_tx.slice(0, 8)}...{proof.blockchain_tx.slice(-6)}
+                              </a>
+                            </>
+                          ) : proof.status === 'portfolio_only' ? (
+                              <button
+                              onClick={() => router.push(`/professionals/upload?onchainFromPortfolioProofId=${proof.id}`)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors text-xs font-semibold"
+                            >
+                              <i className="fa-solid fa-link text-xs"></i>
+                              Submit On-chain
+                            </button>
                           ) : (
                             <span className="text-gray-500 text-xs">Not submitted</span>
                           )}
                         </div>
 
+                        {/* Action buttons */}
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {(proof.file_ipfs_url || proof.files?.[0]?.file_url) && (
                             <button
-                              onClick={() => setSelectedFile({ file_ipfs_url: proof.files?.[0]?.file_url || proof.file_ipfs_url, mime_type: proof.files?.[0]?.mime_type, proof_name: proof.proof_name })}
+                              onClick={() => setSelectedFile({
+                                file_ipfs_url: proof.files?.[0]?.file_url || proof.file_ipfs_url,
+                                mime_type: proof.files?.[0]?.mime_type,
+                                proof_name: proof.proof_name,
+                              })}
                               className="flex items-center gap-1 px-2 py-1.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-colors shrink-0"
                               title="View uploaded document"
                             >
@@ -655,6 +677,7 @@ const Portfolio = () => {
                               <span className="text-[10px] font-semibold hidden sm:inline">PDF</span>
                             </button>
                           )}
+
                           {(proof.metadata_ipfs_url || proof.extracted_data) && (
                             <button
                               onClick={() => setSelectedProof(proof)}
@@ -665,8 +688,19 @@ const Portfolio = () => {
                               <span className="text-[10px] font-semibold hidden sm:inline">JSON</span>
                             </button>
                           )}
+
                           <button
-                            onClick={() => { if (window.confirm('Are you sure you want to delete this proof?')) { console.log('Delete proof:', proof.id); } }}
+                            onClick={async () => {
+                              if (window.confirm('Are you sure you want to delete this proof?')) {
+                                try {
+                                  await deleteProof(proof.id);
+                                  setProofs(prev => prev.filter(p => p.id !== proof.id));
+                                } catch (err) {
+                                  console.error('Delete failed:', err);
+                                  alert('Failed to delete proof. Please try again.');
+                                }
+                              }
+                            }}
                             className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
                             title="Delete proof"
                           >
@@ -700,7 +734,7 @@ const Portfolio = () => {
                     <><Share2 size={14} /><span className="hidden sm:inline">Share Portfolio</span><span className="sm:hidden">Share</span></>
                   )}
                 </button>
-                <button onClick={() => router.push('/upload')} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-black text-xs font-semibold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all flex items-center gap-1.5">
+                <button onClick={() => router.push('/professionals/upload')} className="px-3 py-2 rounded-lg bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-black text-xs font-semibold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all flex items-center gap-1.5">
                   <Plus size={14} />
                   <span className="hidden sm:inline">Add New Proof</span>
                   <span className="sm:hidden">Add</span>
