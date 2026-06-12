@@ -1,11 +1,21 @@
 'use client';
 import React, { useEffect, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 
 function AuthCallback() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [status, setStatus] = useState('Processing authentication...');
+
+  const roleParam = (() => {
+    const raw = searchParams?.get?.('role');
+    if (!raw) return null;
+    const normalized = String(raw).toLowerCase().trim();
+    if (normalized === 'talent') return 'talent';
+    if (normalized === 'hirer') return 'hirer';
+    return null;
+  })();
 
   const handleAuthCallback = useCallback(async () => {
     try {
@@ -33,9 +43,9 @@ function AuthCallback() {
       const { error: upsertError } = await supabase
         .from('users')
         .upsert(
-          { 
-            id: session.user.id, 
-            email: session.user.email 
+          {
+            id: session.user.id,
+            email: session.user.email,
           },
           { onConflict: 'id' }
         );
@@ -44,39 +54,70 @@ function AuthCallback() {
         console.error('Error creating user record:', upsertError);
       }
 
-      // Check if profile exists to decide redirect destination
-      const { data: profile, error: profileError } = await supabase
+      // Determine role for routing:
+      // - Required by task: onboarding chain depends on /login?role=talent OR /login?role=hirer
+      // - If role isn't present, fall back to profiles.user_type as a safe default
+      let resolvedRole = roleParam;
+
+      const { data: profileRow, error: profileError } = await supabase
         .from('profiles')
         .select('id, user_type')
         .eq('user_id', session.user.id)
-        .maybeSingle(); // Use maybeSingle() to avoid errors if no profile exists
+        .maybeSingle();
 
       if (profileError) {
         console.error('Error checking profile:', profileError);
       }
 
-      // Redirect based on whether profile exists (and route structure)
-      // Existing app routes are nested under:
-      //  - /professionals/*
-      //  - /hirers/*
+      if (!resolvedRole && profileRow?.user_type) {
+        if (profileRow.user_type === 'hirer') resolvedRole = 'hirer';
+        if (profileRow.user_type === 'professional' || profileRow.user_type === 'talent') resolvedRole = 'talent';
+      }
+
       setStatus('✅ Redirecting...');
-      setTimeout(() => {
-        if (!profile) {
-          // No profile yet: user must pick/complete profile first
-          router.push('/user-type');
+
+      setTimeout(async () => {
+        // Talent chain:
+        // /login?role=talent → after auth, check domain_questions_professionals by user_id
+        // No record → /professionals/create-profile
+        // Record exists → /professionals/dashboard
+        if (resolvedRole === 'talent') {
+          const { data: domainRow } = await supabase
+            .from('domain_questions_professionals')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+
+          if (!domainRow) router.push('/professionals/create-profile');
+          else router.push('/professionals/dashboard');
           return;
         }
 
-        if (profile.user_type === 'hirer') router.push('/hirers/dashboard');
-        else router.push('/professionals/dashboard');
-      }, 1000);
+        // Hirer chain:
+        // /login?role=hirer → after auth, check domain_questions_hirers by user_id
+        // No record → /hirers/create-profile
+        // Record exists → /hirers/dashboard
+        if (resolvedRole === 'hirer') {
+          const { data: domainRow } = await supabase
+            .from('domain_questions_hirers')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
 
+          if (!domainRow) router.push('/hirers/create-profile');
+          else router.push('/hirers/dashboard');
+          return;
+        }
+
+        // Fallback
+        router.push('/login');
+      }, 700);
     } catch (error) {
       console.error('Unexpected error:', error);
       setStatus('❌ An error occurred. Redirecting to login...');
       setTimeout(() => router.push('/login'), 3000);
     }
-  }, [router]);
+  }, [router, roleParam]);
 
   useEffect(() => {
     handleAuthCallback();

@@ -568,7 +568,7 @@ const MyMiniMe = () => {
 };
 
 // ─── Quick Actions ────────────────────────────────────────────────────────────
-const QuickActions = () => {
+const QuickActions = ({ userId }) => {
   const router = useRouter();
   return (
     <div className="space-y-3">
@@ -576,10 +576,21 @@ const QuickActions = () => {
       <div className="relative p-[2px] rounded-2xl bg-gradient-to-r from-[#C19A4A] via-[#d9b563] to-blue-500">
         <div className="bg-[#111625] rounded-2xl p-5">
           <div className="grid grid-cols-2 gap-3">
-            <ActionButton icon={Plus} label="Upload New Proof" onClick={() => router.push('/professionals/upload')} />
+            <ActionButton icon={Plus} label="Upload Proof" onClick={() => router.push('/professionals/upload')} />
             <ActionButton icon={Briefcase} label="View Portfolio" onClick={() => router.push('/professionals/portfolio')} />
-            <ActionButton icon={Share2} label="Share Profile" onClick={() => router.push('/professionals/portfolio')} />
-            <ActionButton icon={Settings} label="Profile Settings" onClick={() => router.push('/professionals/settingsPage')} />
+            <ActionButton
+              icon={Share2}
+              label="View Public Profile"
+              onClick={() => {
+                if (userId) router.push(`/professionals/portfolio?id=${userId}`);
+                else router.push('/professionals/portfolio');
+              }}
+            />
+            <ActionButton
+              icon={Settings}
+              label="Complete Profile"
+              onClick={() => router.push('/professionals/create-profile')}
+            />
           </div>
         </div>
       </div>
@@ -690,7 +701,7 @@ function Dashboard() {
 
                 {/* Desktop: Quick Actions at bottom, Mobile: after My Mini-Me */}
                 <div className="mt-8">
-                  <QuickActions />
+                  <QuickActions userId={user?.id} />
                 </div>
               </div>
             </div>

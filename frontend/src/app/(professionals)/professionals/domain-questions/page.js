@@ -87,30 +87,29 @@ function DomainQuestionsProfessionals() {
       setCurrentStep(currentStep + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      // Save to Supabase before showing activation screen
-      setIsSubmitting(true);
-      setSubmitError('');
-      
-      try {
-        const user = await getCurrentUser();
-        if (!user) {
-          throw new Error('You must be logged in to save your responses');
-        }
+        // Save to Supabase before showing activation screen
+        setIsSubmitting(true);
+        setSubmitError('');
+        
+        try {
+          const user = await getCurrentUser();
+          if (!user) {
+            throw new Error('You must be logged in to save your responses');
+          }
 
-        await saveDomainQuestionsProfessionals(user.id, formData);
+          await saveDomainQuestionsProfessionals(user.id, formData);
         
-        // Dispatch event to notify header
-        window.dispatchEvent(new Event('auth-state-changed'));
+          // Dispatch event to notify header
+          window.dispatchEvent(new Event('auth-state-changed'));
         
-        // Show activation screen
-        setShowActivation(true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (error) {
-        console.error('Error saving domain questions:', error);
-        setSubmitError(error.message || 'Failed to save your responses. Please try again.');
-      } finally {
-        setIsSubmitting(false);
-      }
+          // Navigate to activation page in the onboarding chain
+          router.push('/professionals/mini-them-activation');
+        } catch (error) {
+          console.error('Error saving domain questions:', error);
+          setSubmitError(error.message || 'Failed to save your responses. Please try again.');
+        } finally {
+          setIsSubmitting(false);
+        }
     }
   };
 
@@ -377,8 +376,8 @@ function DomainQuestionsProfessionals() {
             <p className="text-white/60 text-base mb-10 max-w-xl mx-auto leading-relaxed">
               Based on what you told us, your AI co-pilot is already configured for your market. The more you use it, the smarter it gets.
             </p>
-            <button 
-              onClick={() => router.push('/professionals/mini-them-ai')} 
+            <button
+              onClick={() => router.push('/professionals/mini-them-activation')}
               className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-bold px-8 py-3.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 w-full max-w-xs flex items-center justify-center gap-2"
             >
               Meet Your Mini Me <ArrowRight className="w-4 h-4" />

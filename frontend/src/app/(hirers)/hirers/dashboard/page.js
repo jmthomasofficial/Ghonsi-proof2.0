@@ -191,7 +191,7 @@ const DashboardHirers = () => {
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
               {hirerProfile && (
                 <button 
-                  onClick={() => router.push('hirers/create-profile')}
+                  onClick={() => router.push('/hirers/create-profile')}
                   className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-xs font-medium px-4 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5"
                 >
                   <Edit className="w-3.5 h-3.5" />
@@ -667,7 +667,7 @@ const DashboardHirers = () => {
                         <p className="text-sm text-white/70 leading-relaxed mb-4">{hirerProfile.description}</p>
                       )}
                       <button 
-                        onClick={() => router.push('hirers/create-profile')}
+                        onClick={() => router.push('/hirers/create-profile')}
                         className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-all flex items-center gap-2"
                       >
                         <Edit className="w-4 h-4" />
@@ -685,7 +685,7 @@ const DashboardHirers = () => {
                     <Building2 className="w-12 h-12 text-white/20 mx-auto mb-3" />
                     <p className="text-white/60 text-sm mb-4">Complete your company profile to attract top talent</p>
                     <button 
-                      onClick={() => router.push('hirers/create-profile')}
+                      onClick={() => router.push('/hirers/create-profile')}
                       className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-semibold px-6 py-2.5 rounded-lg transition-all inline-flex items-center gap-2"
                     >
                       <Plus className="w-4 h-4" />
