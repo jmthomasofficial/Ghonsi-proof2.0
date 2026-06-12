@@ -38,6 +38,7 @@ function Upload() {
   const [showPendingModal, setShowPendingModal] = useState(false);
   const [showSubmittedModal, setShowSubmittedModal] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [saveMode, setSaveMode] = useState('onchain');
   const [isSavingPortfolio, setIsSavingPortfolio] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [supportingError, setSupportingError] = useState('');
@@ -467,6 +468,7 @@ function Upload() {
 
   const handleSaveToPortfolio = async (e) => {
     e.preventDefault();
+    setSaveMode('portfolio');
     setUploadError('');
     let hasError = false;
 
@@ -517,6 +519,7 @@ function Upload() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaveMode('onchain');
     setUploadError('');
     let hasError = false;
 
@@ -1565,10 +1568,10 @@ function Upload() {
                   <div className="absolute inset-0 border-4 border-[#C19A4A] rounded-full border-t-transparent animate-spin"></div>
                 </div>
                 <h3 className="text-xl font-bold mb-2 text-white relative z-10">
-                  {isSavingPortfolio ? 'Saving to Portfolio...' : 'Submitting Proof...'}
+                  {saveMode === 'portfolio' ? 'Saving to Portfolio...' : 'Submitting Proof...'}
                 </h3>
                 <p className="text-gray-400 text-xs leading-relaxed relative z-10">
-                  {isSavingPortfolio
+                  {saveMode === 'portfolio'
                     ? 'Saving your proof to your portfolio.'
                     : <>Uploading to IPFS and anchoring on-chain.<br />This may take a few moments.</>
                   }
