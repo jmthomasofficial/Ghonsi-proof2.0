@@ -1,9 +1,10 @@
 'use client';
-import React, { useEffect, useState, useCallback } from 'react';
+
+import React, { Suspense, useEffect, useState, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 
-function AuthCallback() {
+function AuthCallbackInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState('Processing authentication...');
@@ -144,4 +145,22 @@ function AuthCallback() {
   );
 }
 
-export default AuthCallback;
+export default function AuthCallback() {
+  return (
+    <Suspense 
+      fallback={
+        <div className="min-h-screen bg-[#0B0F1B] flex items-center justify-center px-4">
+          <div className="bg-[#151925] rounded-2xl p-8 max-w-md w-full border border-white/10 text-center">
+            <div className="mb-6">
+              <div className="w-16 h-16 border-4 border-[#C19A4A] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            </div>
+            <h1 className="text-2xl font-bold text-white mb-2">Authentication</h1>
+            <p className="text-gray-400">Loading parameters...</p>
+          </div>
+        </div>
+      }
+    >
+      <AuthCallbackInner />
+    </Suspense>
+  );
+}
