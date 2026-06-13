@@ -119,7 +119,7 @@ function DomainQuestions() {
         window.dispatchEvent(new Event('auth-state-changed'));
         
         // 3. Navigate to new activation page
-        router.push('/hirers/mini-me-activation');
+        router.push('/hirers/mini-them-activation');
       } catch (error) {
         console.error('Error saving domain questions:', error);
         setSubmitError(error.message || 'Failed to save your responses. Please try again.');
