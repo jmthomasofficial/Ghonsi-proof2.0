@@ -650,3 +650,34 @@ export const updateGigStatus = async (gigId, status) => {
   return data;
 };
 
+// ----------------------------------------------------------------------
+// Backend Insights Search (semantic RAG/pgvector)
+// ----------------------------------------------------------------------
+export const searchInsights = async (query, limit = 5) => {
+  if (!query || !String(query).trim()) return [];
+
+  const backendBase = process.env.NEXT_PUBLIC_BACKEND_URL || '';
+  const baseUrl = backendBase.endsWith('/') ? backendBase.slice(0, -1) : backendBase;
+
+  // Falls back to relative calls (works when backend is proxied under the same origin)
+  const url = `${baseUrl || ''}/api/v1/insights/search?q=${encodeURIComponent(
+    query
+  )}&limit=${encodeURIComponent(limit)}`;
+
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Insights search failed (${res.status}): ${text || 'Unknown error'}`);
+  }
+
+  const data = await res.json();
+  return data?.data || [];
+};
+
+

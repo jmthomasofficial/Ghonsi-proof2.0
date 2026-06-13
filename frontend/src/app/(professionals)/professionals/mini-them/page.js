@@ -1,9 +1,24 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Sparkles, CheckCircle2, Settings, Upload, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import {
+  Bot,
+  Sparkles,
+  CheckCircle2,
+  Settings,
+  Upload,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+} from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { scanUserProofs, createMiniThemAgent, saveAgentDraft, loadAgentDraft, clearAgentDraft } from '@/utils/miniThemApi';
+import {
+  scanUserProofs,
+  createMiniThemAgent,
+  saveAgentDraft,
+  loadAgentDraft,
+  clearAgentDraft,
+} from '@/utils/miniThemApi';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 
 function MiniThemHandover() {
@@ -12,11 +27,11 @@ function MiniThemHandover() {
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [user, setUser] = useState(null);
-  
+
   // Agent data
   const [scanResults, setScanResults] = useState(null);
   const [customInstructions, setCustomInstructions] = useState('');
-  const [aiSummary, setAiSummary] = useState(''); // New state for AI-generated summary
+  const [aiSummary, setAiSummary] = useState('');
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [settings, setSettings] = useState({
     autoApplyJobs: true,
@@ -27,7 +42,7 @@ function MiniThemHandover() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [showSelectionModal, setShowSelectionModal] = useState(false);
-  const [selectedMode, setSelectedMode] = useState(null); // 'proof' or 'insights'
+  const [selectedMode, setSelectedMode] = useState(null);
 
   useEffect(() => {
     const initUser = async () => {
@@ -37,8 +52,7 @@ function MiniThemHandover() {
         return;
       }
       setUser(currentUser);
-      
-      // Load draft if exists
+
       const draft = loadAgentDraft(currentUser.id);
       if (draft) {
         setScanResults(draft.scanResults);
@@ -46,13 +60,12 @@ function MiniThemHandover() {
         setAiSummary(draft.aiSummary || '');
         setSettings(draft.settings || settings);
       }
-      
+
       setInitialLoading(false);
     };
     initUser();
   }, [router]);
 
-  // Auto-save draft
   useEffect(() => {
     if (user && scanResults) {
       saveAgentDraft(user.id, {
@@ -69,8 +82,6 @@ function MiniThemHandover() {
       alert('Please wait, loading your account…');
       return;
     }
-
-    // Show selection modal instead of starting scan immediately
     setShowSelectionModal(true);
   };
 
@@ -81,37 +92,42 @@ function MiniThemHandover() {
 
     try {
       if (mode === 'proof') {
-        // Check if user has proofs
         const { getUserProofs } = await import('@/utils/proofsApi');
         const userProofs = await getUserProofs(user.id);
-        
+
         if (!userProofs || userProofs.length === 0) {
-          alert('No proofs uploaded yet. Please upload proofs first or choose "Personalized Insights" mode.');
+          alert(
+            'No proofs uploaded yet. Please upload proofs first or choose "Personalized Insights" mode.'
+          );
           setShowSelectionModal(true);
           setLoading(false);
           return;
         }
 
-        // Scan proofs
         const results = await scanUserProofs(user.id);
         setScanResults(results);
-        
-        // Generate AI summary from scan results
-        const summary = `Based on ${results.totalProofsAnalyzed} verified proofs, I've learned that you are a ${results.styleSummary.toLowerCase()} professional with expertise in ${results.learnedSkills.slice(0, 3).join(', ')}${results.learnedSkills.length > 3 ? ', and more' : ''}. Your work consistently demonstrates ${results.commonPatterns.join(', ').toLowerCase()}. I'm ready to replicate your style and handle tasks autonomously while maintaining your high standards.`;
+
+        const summary = `Based on ${results.totalProofsAnalyzed} verified proofs, I've learned that you are a ${results.styleSummary.toLowerCase()} professional with expertise in ${results.learnedSkills
+          .slice(0, 3)
+          .join(', ')}${
+          results.learnedSkills.length > 3 ? ', and more' : ''
+        }. Your work consistently demonstrates ${results.commonPatterns
+          .join(', ')
+          .toLowerCase()}. I'm ready to replicate your style and handle tasks autonomously while maintaining your high standards.`;
         setAiSummary(summary);
-        
       } else if (mode === 'insights') {
-        // Scan domain questions for personalized insights
-        const { getDomainQuestionsProfessionals } = await import('@/utils/domainQuestionsApi');
+        const { getDomainQuestionsProfessionals } = await import(
+          '@/utils/domainQuestionsApi'
+        );
+        const { searchInsights } = await import('@/utils/miniThemApi');
         const domainQuestions = await getDomainQuestionsProfessionals(user.id);
-        
-        // If domain questions aren’t completed, do NOT block the flow.
-        // Fall back to generic Nigerian marketing defaults.
+
         if (!domainQuestions) {
           setScanResults({
             totalProofsAnalyzed: 0,
             learnedSkills: ['Nigerian Market Specialist', 'Consumer Insights'],
-            styleSummary: 'Marketing specialist focused on Nigerian consumer behaviour and conversion tactics',
+            styleSummary:
+              'Marketing specialist focused on Nigerian consumer behaviour and conversion tactics',
             commonPatterns: [
               'Targets Nigerian consumers',
               'Operates primarily in Nigeria',
@@ -125,33 +141,96 @@ function MiniThemHandover() {
           return;
         }
 
-        // Create scan results from domain questions
-        const insights = {
-          totalProofsAnalyzed: 0,
-          learnedSkills: [
-            ...(domainQuestions.market_industry || []),
+        const marketIndustries = domainQuestions.market_industry || [];
+        const stateRegion = domainQuestions.state_region || 'Nigeria';
+        const endConsumers = domainQuestions.end_consumer || [];
+        const platformGoalsArr = domainQuestions.platform_usage || [];
+
+        const query = [
+          'Nigeria marketing insights',
+          marketIndustries.length ? `Industries: ${marketIndustries.join(', ')}` : null,
+          endConsumers.length ? `Target audience: ${endConsumers.join(', ')}` : null,
+          stateRegion ? `Region: ${stateRegion}` : null,
+          platformGoalsArr.length ? `Goals/platform use: ${platformGoalsArr.join(', ')}` : null,
+        ]
+          .filter(Boolean)
+          .join(' | ');
+
+        let searchResults = [];
+        try {
+          searchResults = await searchInsights(query, 5);
+        } catch (err) {
+          console.error('Insights search failed:', err);
+        }
+
+        const topContents = searchResults.slice(0, 5);
+
+        const learnedSkills = Array.from(
+          new Set([
+            ...marketIndustries,
             'Nigerian Market Specialist',
-            'Consumer Insights'
-          ],
-          styleSummary: `Marketing specialist focused on ${(domainQuestions.market_industry || []).join(', ')} in ${domainQuestions.state_region || 'Nigeria'}`,
+            'Consumer Insights',
+            ...topContents.map((r) => r.category).filter(Boolean),
+          ])
+        ).slice(0, 8);
+
+        const commonPatterns = Array.from(
+          new Set([
+            ...(topContents.map((r) => r.content).filter(Boolean).slice(0, 3) || []),
+            `Operates primarily in ${stateRegion}`,
+          ])
+        ).slice(0, 5);
+
+        const styleSummary = `Marketing specialist focused on ${
+          marketIndustries.join(', ') || 'Nigeria'
+        } with evidence-based insights for ${stateRegion}`;
+
+        setScanResults({
+          totalProofsAnalyzed: 0,
+          learnedSkills,
+          styleSummary,
           commonPatterns: [
-            `Targets ${(domainQuestions.end_consumer || []).slice(0, 2).join(' and ')}`,
-            `Operates primarily in ${domainQuestions.state_region || 'Nigeria'}`,
-            `Specializes in ${(domainQuestions.market_industry || []).slice(0, 2).join(' and ')}`
-          ]
-        };
-        
-        setScanResults(insights);
-        
-        // Generate AI summary from domain questions
-        const platformGoals = (domainQuestions.platform_usage || []).join(', ');
-        const markets = (domainQuestions.market_industry || []).join(', ');
-        const consumers = (domainQuestions.end_consumer || []).slice(0, 3).join(', ');
-        
-        const summary = `I'm your AI marketing specialist configured for the Nigerian market. You work in ${markets}${domainQuestions.other_industry ? ` and ${domainQuestions.other_industry}` : ''}, operating primarily in ${domainQuestions.state_region}${domainQuestions.other_state_region ? ` (${domainQuestions.other_state_region})` : ''}. Your target audience includes ${consumers}. Your goals are: ${platformGoals}. I'm ready to provide personalized marketing insights and strategies tailored to your specific market context.`;
+            `Targets ${endConsumers.slice(0, 2).join(' and ') || 'Nigerian consumers'}`,
+            ...commonPatterns.filter(Boolean),
+          ].slice(0, 5),
+        });
+
+        const platformGoals = platformGoalsArr.join(', ');
+        const markets = marketIndustries.join(', ');
+        const consumers = endConsumers.slice(0, 3).join(', ');
+        const insightSnippets = topContents
+          .map((r) => r.content)
+          .filter(Boolean)
+          .slice(0, 3)
+          .join(' | ');
+
+        // FIX: avoid nested template literals inside ${...}
+        const otherIndustrySuffix = domainQuestions.other_industry
+          ? ` and ${domainQuestions.other_industry}`
+          : '';
+
+        const otherStateRegionSuffix = domainQuestions.other_state_region
+          ? ` (${domainQuestions.other_state_region})`
+          : '';
+
+        const summary =
+          "I'm your AI marketing specialist configured for the Nigerian market. " +
+          `You work in ${markets || 'your chosen industry'}` +
+          otherIndustrySuffix +
+          ", operating primarily in " +
+          `${stateRegion}` +
+          otherStateRegionSuffix +
+          ". Your target audience includes " +
+          `${consumers || 'Nigerian consumers'}` +
+          ". Your goals are: " +
+          `${platformGoals || 'practical conversions and engagement'}` +
+          ".\n\nEvidence-backed insights: " +
+          `${insightSnippets || 'local market dynamics and consumer behaviour patterns'}` +
+          ". I'm ready to provide personalized marketing insights and strategies tailored to your specific market context.";
+
         setAiSummary(summary);
       }
-      
+
       setCurrentStep(2);
     } catch (error) {
       console.error('Scan error:', error);
@@ -167,11 +246,16 @@ function MiniThemHandover() {
   };
 
   const handleActivate = async () => {
+    if (!scanResults || !scanResults.learnedSkills || !scanResults.styleSummary) {
+      alert('Mini-Them isn\'t ready yet. Please go through the scan flow first.');
+      return;
+    }
+
     setLoading(true);
     try {
       const agentData = {
         learnedSkills: scanResults.learnedSkills,
-        styleSummary: aiSummary, // Use edited AI summary instead of original
+        styleSummary: aiSummary || scanResults.styleSummary,
         commonPatterns: scanResults.commonPatterns,
         customInstructions,
         autoApplyJobs: settings.autoApplyJobs,
@@ -182,8 +266,7 @@ function MiniThemHandover() {
 
       await createMiniThemAgent(user.id, agentData);
       clearAgentDraft(user.id);
-      
-      // Show success and redirect
+
       alert('Success! Your Human + Mini-Them Team is now live.');
       router.push('/professionals/mini-them-control');
     } catch (error) {
@@ -205,7 +288,6 @@ function MiniThemHandover() {
     router.push('/dashboard');
   };
 
-  // Screen 1: Start Handover
   if (initialLoading) {
     return <SkeletonLoader type="miniThemHandover" />;
   }
@@ -215,176 +297,172 @@ function MiniThemHandover() {
       <>
         <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
           <div className="max-w-2xl mx-auto px-5 py-12">
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1  mt-[115px]"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Dashboard
-          </button>
+            <button
+              onClick={() => router.push('/dashboard')}
+              className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1  mt-[115px]"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Dashboard
+            </button>
 
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] mb-6 relative">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] blur-xl opacity-50" />
-              <Bot size={48} className="text-[#0B0F1B] relative z-10" />
-              <Sparkles size={20} className="text-[#0B0F1B] absolute top-2 right-2 z-10" />
+            <div className="text-center mb-12">
+              <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] mb-6 relative">
+                <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] blur-xl opacity-50" />
+                <Bot size={48} className="text-[#0B0F1B] relative z-10" />
+                <Sparkles size={20} className="text-[#0B0F1B] absolute top-2 right-2 z-10" />
+              </div>
+
+              <h1 className="text-4xl font-bold font-[Inter] mb-4 bg-gradient-to-r from-[#C19A4A] to-[#d9b563] bg-clip-text text-transparent">
+                Create My Mini-Me Agent
+              </h1>
+
+              <p className="text-lg text-gray-300 max-w-xl mx-auto leading-relaxed">
+                Let AI study your on-chain proofs and become your helpful Mini-Them.
+                It will work in your exact style while you focus on bigger things.
+              </p>
             </div>
-            
-            <h1 className="text-4xl font-bold font-[Inter] mb-4 bg-gradient-to-r from-[#C19A4A] to-[#d9b563] bg-clip-text text-transparent">
-              Create My Mini-Me Agent
-            </h1>
-            
-            <p className="text-lg text-gray-300 max-w-xl mx-auto leading-relaxed">
-              Let AI study your on-chain proofs and become your helpful Mini-Them. 
-              It will work in your exact style while you focus on bigger things.
-            </p>
-          </div>
 
-          <div className="bg-[#111625] rounded-2xl p-8 border border-[#C19A4A]/20 mb-8">
-            <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Sparkles size={20} className="text-[#C19A4A]" />
-              What You'll Get
-            </h3>
-            <ul className="space-y-3 text-gray-300">
-              <li className="flex items-start gap-3">
-                <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
-                <span>10× your productivity with AI that works in your exact style</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
-                <span>Automatic job applications and gig completions</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
-                <span>All work verified on Solana blockchain</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
-                <span>You stay in full control with approval settings</span>
-              </li>
-              <li className="text-center py-2">
-                <span className="text-[#C19A4A] font-semibold text-xl">OR</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
-                <span>Personalized insights into the Nigerian market</span>
-              </li>
-            </ul>
-          </div>
+            <div className="bg-[#111625] rounded-2xl p-8 border border-[#C19A4A]/20 mb-8">
+              <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                <Sparkles size={20} className="text-[#C19A4A]" />
+                What You\'ll Get
+              </h3>
+              <ul className="space-y-3 text-gray-300">
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+                  <span>10× your productivity with AI that works in your exact style</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+                  <span>Automatic job applications and gig completions</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+                  <span>All work verified on Solana blockchain</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+                  <span>You stay in full control with approval settings</span>
+                </li>
+                <li className="text-center py-2">
+                  <span className="text-[#C19A4A] font-semibold text-xl">OR</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <CheckCircle2 size={20} className="text-green-400 shrink-0 mt-0.5" />
+                  <span>Personalized insights into the Nigerian market</span>
+                </li>
+              </ul>
+            </div>
 
-          <div className="flex flex-col gap-4">
-            <button
-              onClick={handleStartScan}
-              disabled={loading || !user}
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-lg font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={24} className="animate-spin" />
-                  Starting...
-                </>
-              ) : (
-                <>
-                  Start Creating My Mini-Me
-                  <ArrowRight size={24} />
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={() => window.open('/about', '_blank')}
-              className="text-[#C19A4A] text-sm hover:underline"
-            >
-              Learn More About Mini-Me Agents
-            </button>
-          </div>
-        </div>
-
-        {/* Selection Modal */}
-        {showSelectionModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center px-4">
-            <div className="bg-[#111625] rounded-2xl p-8 max-w-2xl w-full border border-[#C19A4A]/20">
-              <div className="text-center mb-8">
-                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] mb-4">
-                  <Sparkles size={32} className="text-[#0B0F1B]" />
-                </div>
-                <h2 className="text-3xl font-bold mb-2">Choose Your Mini-Me Mode</h2>
-                <p className="text-gray-400">Select how you want your AI agent to learn about you</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                {/* Scan Proof Option */}
-                <button
-                  onClick={() => handleModeSelection('proof')}
-                  className="group relative p-6 rounded-xl border-2 border-white/10 hover:border-[#C19A4A] bg-[#0B0F1B] hover:bg-[#0B0F1B]/80 transition-all text-left"
-                >
-                  <div className="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#C19A4A]/10 flex items-center justify-center group-hover:bg-[#C19A4A]/20 transition-all">
-                    <Bot size={20} className="text-[#C19A4A]" />
-                  </div>
-                  <h3 className="text-xl font-bold mb-2 text-white">Scan Proofs</h3>
-                  <p className="text-sm text-gray-400 mb-4">
-                    AI learns from your verified on-chain work proofs to replicate your exact style and expertise
-                  </p>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Analyzes your work samples</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Learns your unique style</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Replicates your approach</span>
-                    </div>
-                  </div>
-                </button>
-
-                {/* Personalized Insights Option */}
-                <button
-                  onClick={() => handleModeSelection('insights')}
-                  className="group relative p-6 rounded-xl border-2 border-white/10 hover:border-[#C19A4A] bg-[#0B0F1B] hover:bg-[#0B0F1B]/80 transition-all text-left"
-                >
-                  <div className="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#C19A4A]/10 flex items-center justify-center group-hover:bg-[#C19A4A]/20 transition-all">
-                    <Sparkles size={20} className="text-[#C19A4A]" />
-                  </div>
-                  <h3 className="text-xl font-bold mb-2 text-white">Personalized Insights</h3>
-                  <p className="text-sm text-gray-400 mb-4">
-                    AI uses your domain questions responses to provide market-specific insights for Nigeria
-                  </p>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Nigerian market expertise</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Industry-specific advice</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                      <CheckCircle2 size={14} className="text-green-400" />
-                      <span>Target audience insights</span>
-                    </div>
-                  </div>
-                </button>
-              </div>
+            <div className="flex flex-col gap-4">
+              <button
+                onClick={handleStartScan}
+                disabled={loading || !user}
+                className="w-full py-4 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-lg font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={24} className="animate-spin" />
+                    Starting...
+                  </>
+                ) : (
+                  <>
+                    Start Creating My Mini-Me
+                    <ArrowRight size={24} />
+                  </>
+                )}
+              </button>
 
               <button
-                onClick={() => setShowSelectionModal(false)}
-                className="w-full py-3 rounded-xl border border-white/20 text-gray-400 hover:text-white hover:border-white/40 transition-all"
+                onClick={() => window.open('/about', '_blank')}
+                className="text-[#C19A4A] text-sm hover:underline"
               >
-                Cancel
+                Learn More About Mini-Me Agents
               </button>
             </div>
           </div>
-        )}
+
+          {showSelectionModal && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center px-4">
+              <div className="bg-[#111625] rounded-2xl p-8 max-w-2xl w-full border border-[#C19A4A]/20">
+                <div className="text-center mb-8">
+                  <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] mb-4">
+                    <Sparkles size={32} className="text-[#0B0F1B]" />
+                  </div>
+                  <h2 className="text-3xl font-bold mb-2">Choose Your Mini-Me Mode</h2>
+                  <p className="text-gray-400">Select how you want your AI agent to learn about you</p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <button
+                    onClick={() => handleModeSelection('proof')}
+                    className="group relative p-6 rounded-xl border-2 border-white/10 hover:border-[#C19A4A] bg-[#0B0F1B] hover:bg-[#0B0F1B]/80 transition-all text-left"
+                  >
+                    <div className="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#C19A4A]/10 flex items-center justify-center group-hover:bg-[#C19A4A]/20 transition-all">
+                      <Bot size={20} className="text-[#C19A4A]" />
+                    </div>
+                    <h3 className="text-xl font-bold mb-2 text-white">Scan Proofs</h3>
+                    <p className="text-sm text-gray-400 mb-4">
+                      AI learns from your verified on-chain work proofs to replicate your exact style and expertise
+                    </p>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Analyzes your work samples</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Learns your unique style</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Replicates your approach</span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => handleModeSelection('insights')}
+                    className="group relative p-6 rounded-xl border-2 border-white/10 hover:border-[#C19A4A] bg-[#0B0F1B] hover:bg-[#0B0F1B]/80 transition-all text-left"
+                  >
+                    <div className="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#C19A4A]/10 flex items-center justify-center group-hover:bg-[#C19A4A]/20 transition-all">
+                      <Sparkles size={20} className="text-[#C19A4A]" />
+                    </div>
+                    <h3 className="text-xl font-bold mb-2 text-white">Personalized Insights</h3>
+                    <p className="text-sm text-gray-400 mb-4">
+                      AI uses your domain questions responses to provide market-specific insights for Nigeria
+                    </p>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Nigerian market expertise</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Industry-specific advice</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <CheckCircle2 size={14} className="text-green-400" />
+                        <span>Target audience insights</span>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => setShowSelectionModal(false)}
+                  className="w-full py-3 rounded-xl border border-white/20 text-gray-400 hover:text-white hover:border-white/40 transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </>
     );
   }
 
-  // Screen 2: AI Scan & Preview
   if (currentStep === 2) {
     return (
       <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
@@ -421,7 +499,10 @@ function MiniThemHandover() {
                     <p className="text-sm text-gray-400 mb-2">Skills I learned:</p>
                     <div className="flex flex-wrap gap-2">
                       {scanResults.learnedSkills.map((skill, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-full text-sm text-[#C19A4A]">
+                        <span
+                          key={idx}
+                          className="px-3 py-1 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-full text-sm text-[#C19A4A]"
+                        >
                           {skill}
                         </span>
                       ))}
@@ -453,9 +534,7 @@ function MiniThemHandover() {
 
                 {editMode && (
                   <div className="mt-6 pt-6 border-t border-white/10">
-                    <label className="block text-sm text-gray-400 mb-2">
-                      Edit AI Summary
-                    </label>
+                    <label className="block text-sm text-gray-400 mb-2">Edit AI Summary</label>
                     <textarea
                       value={aiSummary}
                       onChange={(e) => setAiSummary(e.target.value)}
@@ -463,10 +542,8 @@ function MiniThemHandover() {
                       className="w-full px-4 py-3 bg-[#0B0F1B] border border-[#C19A4A]/20 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-[#C19A4A] resize-none mb-4"
                       rows={6}
                     />
-                    
-                    <label className="block text-sm text-gray-400 mb-2">
-                      Add Custom Instructions (Optional)
-                    </label>
+
+                    <label className="block text-sm text-gray-400 mb-2">Add Custom Instructions (Optional)</label>
                     <textarea
                       value={customInstructions}
                       onChange={(e) => setCustomInstructions(e.target.value)}
@@ -494,12 +571,15 @@ function MiniThemHandover() {
                   <Upload size={18} />
                   Add Extra Files
                 </button>
+
                 <input
                   id="file-upload"
                   type="file"
                   multiple
                   className="hidden"
-                  onChange={(e) => setUploadedFiles([...uploadedFiles, ...Array.from(e.target.files)])}
+                  onChange={(e) =>
+                    setUploadedFiles([...uploadedFiles, ...Array.from(e.target.files)])
+                  }
                 />
               </div>
 
@@ -508,7 +588,9 @@ function MiniThemHandover() {
                   <p className="text-sm text-gray-400 mb-2">Uploaded files:</p>
                   <div className="space-y-1">
                     {uploadedFiles.map((file, idx) => (
-                      <p key={idx} className="text-sm text-blue-400">{file.name}</p>
+                      <p key={idx} className="text-sm text-blue-400">
+                        {file.name}
+                      </p>
                     ))}
                   </div>
                 </div>
@@ -528,7 +610,6 @@ function MiniThemHandover() {
     );
   }
 
-  // Screen 3: Activate & Set Rules
   if (currentStep === 3) {
     return (
       <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
@@ -551,7 +632,7 @@ function MiniThemHandover() {
 
           <div className="bg-[#111625] rounded-2xl p-6 border border-[#C19A4A]/20 mb-6">
             <h3 className="text-lg font-semibold mb-4">Safety & Permissions</h3>
-            
+
             <div className="space-y-4">
               <div className="flex items-center justify-between p-4 bg-[#0B0F1B] rounded-xl">
                 <div className="flex-1">
@@ -559,10 +640,12 @@ function MiniThemHandover() {
                   <p className="text-sm text-gray-400">Agent will apply to relevant jobs using your style</p>
                 </div>
                 <button
-                  onClick={() => setSettings({...settings, autoApplyJobs: !settings.autoApplyJobs})}
+                  onClick={() => setSettings({ ...settings, autoApplyJobs: !settings.autoApplyJobs })}
                   className={`w-14 h-7 rounded-full transition-colors ${settings.autoApplyJobs ? 'bg-green-500' : 'bg-gray-600'}`}
                 >
-                  <div className={`w-6 h-6 bg-white rounded-full transition-transform ${settings.autoApplyJobs ? 'translate-x-7' : 'translate-x-1'}`} />
+                  <div
+                    className={`w-6 h-6 bg-white rounded-full transition-transform ${settings.autoApplyJobs ? 'translate-x-7' : 'translate-x-1'}`}
+                  />
                 </button>
               </div>
 
@@ -572,10 +655,12 @@ function MiniThemHandover() {
                   <p className="text-sm text-gray-400">You'll review important work before submission</p>
                 </div>
                 <button
-                  onClick={() => setSettings({...settings, requireApproval: !settings.requireApproval})}
+                  onClick={() => setSettings({ ...settings, requireApproval: !settings.requireApproval })}
                   className={`w-14 h-7 rounded-full transition-colors ${settings.requireApproval ? 'bg-green-500' : 'bg-gray-600'}`}
                 >
-                  <div className={`w-6 h-6 bg-white rounded-full transition-transform ${settings.requireApproval ? 'translate-x-7' : 'translate-x-1'}`} />
+                  <div
+                    className={`w-6 h-6 bg-white rounded-full transition-transform ${settings.requireApproval ? 'translate-x-7' : 'translate-x-1'}`}
+                  />
                 </button>
               </div>
             </div>
@@ -586,7 +671,7 @@ function MiniThemHandover() {
                   <label className="block text-sm text-gray-400 mb-2">Maximum daily tasks</label>
                   <select
                     value={settings.maxDailyTasks}
-                    onChange={(e) => setSettings({...settings, maxDailyTasks: parseInt(e.target.value)})}
+                    onChange={(e) => setSettings({ ...settings, maxDailyTasks: parseInt(e.target.value) })}
                     className="w-full px-4 py-2 bg-[#0B0F1B] border border-[#C19A4A]/20 rounded-xl text-white focus:outline-none focus:border-[#C19A4A]"
                   >
                     <option value={5}>5 tasks per day</option>
@@ -600,7 +685,9 @@ function MiniThemHandover() {
                   <label className="block text-sm text-gray-400 mb-2">Notification preferences</label>
                   <select
                     value={settings.notificationPreferences}
-                    onChange={(e) => setSettings({...settings, notificationPreferences: e.target.value})}
+                    onChange={(e) =>
+                      setSettings({ ...settings, notificationPreferences: e.target.value })
+                    }
                     className="w-full px-4 py-2 bg-[#0B0F1B] border border-[#C19A4A]/20 rounded-xl text-white focus:outline-none focus:border-[#C19A4A]"
                   >
                     <option value="in_app">In-app only</option>
@@ -656,3 +743,4 @@ function MiniThemHandover() {
 }
 
 export default MiniThemHandover;
+
