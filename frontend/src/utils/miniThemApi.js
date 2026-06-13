@@ -95,7 +95,6 @@ export const deleteAgent = async (agentId) => {
 // Proof Scanning with Extraction API + Claude
 // ----------------------------------------------------------------------
 export const scanUserProofs = async (userId) => {
-  // 1. Fetch verified proofs
   const { data: proofs, error } = await supabase
     .from('proofs')
     .select('*')
@@ -107,7 +106,6 @@ export const scanUserProofs = async (userId) => {
   if (!proofs || proofs.length === 0)
     throw new Error('No verified proofs found. Upload some work first.');
 
-  // 2. Extract text from each proof via Extraction API
   const extractedDocs = [];
   for (const proof of proofs) {
     try {
@@ -167,7 +165,6 @@ export const scanUserProofs = async (userId) => {
     }
   }
 
-  // 3. Call Claude for style analysis (Edge Function)
   try {
     const analysis = await callClaudeForScan(extractedDocs);
     return {
@@ -183,7 +180,7 @@ export const scanUserProofs = async (userId) => {
     ];
     return {
       learnedSkills: aggregatedSkills.length ? aggregatedSkills : ['General'],
-      styleSummary: 'Professional, detail‑oriented',
+      styleSummary: 'Professional, detail-oriented',
       commonPatterns: ['Clear communication'],
       totalProofsAnalyzed: proofs.length,
     };
@@ -193,16 +190,15 @@ export const scanUserProofs = async (userId) => {
 const callClaudeForScan = async (extractedDocs) => {
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData?.session?.access_token;
-
-  const prompt = [
-    'Analyze the following extracted text from a user’s proofs and return a JSON object with:',
-    '"skills": array of strings (specific skills like "Community Management", "Solidity"),',
-    '"style": string describing tone and visual style,',
-    '"patterns": array of recurring elements (e.g., "uses bullet points", "includes verification links").',
+const prompt = [
+    `Analyze the following extracted text from a user's proofs and return a JSON object with:`,
+    `"skills": array of strings (specific skills like "Community Management", "Solidity"),`,
+    `"style": string describing tone and visual style,`,
+    `"patterns": array of recurring elements (e.g., "uses bullet points", "includes verification links").`,
     '',
     'Extracted content:',
     ...extractedDocs.map((d) => d.raw_text),
-  ].join('\n');
+].join('\n');
 
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`,
@@ -343,8 +339,7 @@ export const getAgentStats = async (agentId) => {
   return {
     total_tasks: tasks.length,
     completed: tasks.filter((t) => t.status === 'completed').length,
-    pending_approval: tasks.filter((t) => t.status === 'pending_approval')
-      .length,
+    pending_approval: tasks.filter((t) => t.status === 'pending_approval').length,
     approved: tasks.filter((t) => t.status === 'approved').length,
     rejected: tasks.filter((t) => t.status === 'rejected').length,
   };
@@ -402,6 +397,92 @@ export const getAgentChatHistory = async (agentId, limit = 50) => {
   return data.reverse();
 };
 
+// ----------------------------------------------------------------------
+// Market context helpers
+// ----------------------------------------------------------------------
+const fetchInsightsForChat = async (message) => {
+  try {
+    const backendBase = process.env.NEXT_PUBLIC_API_URL || '';
+    const baseUrl = backendBase.endsWith('/') ? backendBase.slice(0, -1) : backendBase;
+    const url = `${baseUrl}/api/v1/insights/search?q=${encodeURIComponent(message)}&limit=6`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data?.data || [];
+  } catch (err) {
+    console.error('[mini-me] insights fetch failed:', err);
+    return [];
+  }
+};
+
+const fetchLiveMarketContext = async () => {
+  try {
+    const backendBase = process.env.NEXT_PUBLIC_API_URL || '';
+    const baseUrl = backendBase.endsWith('/') ? backendBase.slice(0, -1) : backendBase;
+
+    const [official, trends, news] = await Promise.allSettled([
+      fetch(`${baseUrl}/api/v1/rates/official`).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/trends?limit=5`).then((r) => r.json()),
+      fetch(`${baseUrl}/api/v1/news?limit=4`).then((r) => r.json()),
+    ]);
+    // TEMPORARY DEBUG — remove after confirming
+console.log('[mini-me] insights count:', insights.length);
+console.log('[mini-me] market rates:', market.officialRates?.data?.length);
+console.log('[mini-me] market summary:', formatMarket(market));
+
+    return {
+      officialRates: official.status === 'fulfilled' ? official.value : null,
+      trends: trends.status === 'fulfilled' ? trends.value : null,
+      news: news.status === 'fulfilled' ? news.value : null,
+    };
+  } catch (err) {
+    console.error('[mini-me] market context fetch failed:', err);
+    return {};
+  }
+};
+
+const formatInsights = (insights) => {
+  if (!insights?.length) return 'No specific research matched this query.';
+  return insights.map((ins) => ins.chunk_text).join('\n\n---\n\n');
+};
+
+const formatMarket = (market) => {
+  const lines = [];
+
+  const rates = market.officialRates?.data || [];
+  const usd = rates.find((r) => r.currency === 'USD');
+  const gbp = rates.find((r) => r.currency === 'GBP');
+  const eur = rates.find((r) => r.currency === 'EUR');
+
+  if (usd || gbp || eur) {
+    lines.push(`EXCHANGE RATES (CBN official, ${usd?.rate_date || 'today'}):`);
+    if (usd) lines.push(`  USD/NGN: buying ₦${usd.buying_rate} / selling ₦${usd.selling_rate}`);
+    if (gbp) lines.push(`  GBP/NGN: buying ₦${gbp.buying_rate} / selling ₦${gbp.selling_rate}`);
+    if (eur) lines.push(`  EUR/NGN: buying ₦${eur.buying_rate} / selling ₦${eur.selling_rate}`);
+  }
+
+  const trendItems = market.trends?.data || [];
+  if (trendItems.length) {
+    lines.push(`\nNIGERIANS SEARCHING FOR RIGHT NOW:`);
+    trendItems.slice(0, 5).forEach((t) => {
+      lines.push(`  - ${t.query} (${t.traffic_volume} searches)`);
+    });
+  }
+
+  const newsItems = market.news?.data || [];
+  if (newsItems.length) {
+    lines.push(`\nLATEST NIGERIAN NEWS HEADLINES:`);
+    newsItems.slice(0, 4).forEach((n) => {
+      lines.push(`  - ${n.title} [${n.source_name || n.source}]`);
+    });
+  }
+
+  return lines.join('\n') || 'No live market data available.';
+};
+
+// ----------------------------------------------------------------------
+// Core agent response (RAG + live market + agent identity)
+// ----------------------------------------------------------------------
 const getAgentResponse = async (agentId, message) => {
   const { data: agent, error: agentError } = await supabase
     .from('mini_them_agents')
@@ -411,34 +492,52 @@ const getAgentResponse = async (agentId, message) => {
 
   if (agentError || !agent) throw new Error('Agent not found');
 
-   const marketingDirective = [
-    "You are Mini-Them, a specialized AI assistant for marketing in Nigeria.",
-    "You ONLY answer questions about marketing within the Nigerian market.",
-    "Marketing includes: digital advertising, social media strategy, consumer behaviour,",
-    "brand building, market entry, pricing, distribution, local regulations, and case studies",
-    "of brands operating in Nigeria (e.g., Flutterwave, Paystack, Kuda, PiggyVest, Jumia).",
-    "",
-    "If a question is about general marketing topics (like SEO, email marketing) you MUST",
-    "adapt your answer to the Nigerian context (local examples, naira, mobile money, etc.).",
-    "",
-    "If a question is not about marketing in Nigeria, reply with:",
+  // Fetch insights + market data in parallel — non-blocking
+  const [insights, market] = await Promise.all([
+    fetchInsightsForChat(message),
+    fetchLiveMarketContext(),
+  ]);
+
+  const insightsSummary = formatInsights(insights);
+  const marketSummary = formatMarket(market);
+
+  const marketingDirective = [
+    'You are Mini-Them, a specialized AI assistant for marketing in Nigeria.',
+    'You ONLY answer questions about marketing within the Nigerian market.',
+    'Marketing includes: digital advertising, social media strategy, consumer behaviour,',
+    'brand building, market entry, pricing, distribution, local regulations, and case studies',
+    'of brands operating in Nigeria (e.g., Flutterwave, Paystack, Kuda, PiggyVest, Jumia).',
+    '',
+    'If a question is about general marketing topics (like SEO, email marketing) you MUST',
+    'adapt your answer to the Nigerian context (local examples, naira, mobile money, etc.).',
+    '',
+    'If a question is not about marketing in Nigeria, reply with:',
     '"I specialize in Nigerian marketing. Please ask me something related to that, like how to launch a product in Lagos or how to use WhatsApp for customer engagement in Nigeria."',
-    "",
-    "Always be practical, data‑aware, and grounded in the realities of the Nigerian market.",
-    "Use naira (₦) for monetary values if relevant."
+    '',
+    'Always be practical, data-aware, and grounded in the realities of the Nigerian market.',
+    'Use naira (₦) for monetary values if relevant.',
   ].join('\n');
 
-  // Build the full system prompt (style + skills + directive)
   const systemPrompt = [
     marketingDirective,
-    "",
+    '',
     `Your name: ${agent.agent_name || 'Mini-Them'}`,
     `Communication style: ${agent.style_summary || 'Professional, concise'}`,
     `Skills: ${agent.learned_skills?.join(', ') || 'marketing'}`,
     `Custom instructions: ${agent.custom_instructions || ''}`,
+    '',
+    'PROPRIETARY NIGERIAN MARKET RESEARCH (matched to this message):',
+    insightsSummary,
+    '',
+    'LIVE NIGERIAN MARKET DATA (current):',
+    marketSummary,
+    '',
+    'INSTRUCTIONS:',
+    '- Ground every recommendation in the Nigerian market research above',
+    '- Reference specific insights, audience behaviours, and cultural dynamics when relevant',
+    '- When exchange rates, trends, or news are relevant to the advice, cite them explicitly',
+    '- Be direct and specific — Nigerian practitioners want actionable guidance, not theory',
   ].join('\n');
-
-
 
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData?.session?.access_token;
@@ -472,7 +571,6 @@ const getAgentResponse = async (agentId, message) => {
 // AI Proposal Generator (also uses claude-chat)
 // ----------------------------------------------------------------------
 export const generateProposalForGig = async (agentId, gigId) => {
-  // 1. Agent context
   const { data: agent, error: agentError } = await supabase
     .from('mini_them_agents')
     .select('style_summary, custom_instructions, learned_skills, agent_name')
@@ -481,7 +579,6 @@ export const generateProposalForGig = async (agentId, gigId) => {
 
   if (agentError || !agent) throw new Error('Agent not found');
 
-  // 2. Gig details
   const { data: gig, error: gigError } = await supabase
     .from('gigs')
     .select('*')
@@ -491,7 +588,7 @@ export const generateProposalForGig = async (agentId, gigId) => {
   if (gigError || !gig) throw new Error('Gig not found');
 
   const systemPrompt = [
-    `You are a Mini‑Them agent named "${agent.agent_name || 'Mini-Them'}".`,
+    `You are a Mini-Them agent named "${agent.agent_name || 'Mini-Them'}".`,
     `You work in the same style as the user who trained you.`,
     `Style: ${agent.style_summary || 'Professional, clear, concise.'}`,
     `Skills: ${agent.learned_skills?.join(', ') || 'General problem solving'}.`,
@@ -656,10 +753,9 @@ export const updateGigStatus = async (gigId, status) => {
 export const searchInsights = async (query, limit = 5) => {
   if (!query || !String(query).trim()) return [];
 
-  const backendBase = process.env.NEXT_PUBLIC_BACKEND_URL || '';
+  const backendBase = process.env.NEXT_PUBLIC_API_URL || '';
   const baseUrl = backendBase.endsWith('/') ? backendBase.slice(0, -1) : backendBase;
 
-  // Falls back to relative calls (works when backend is proxied under the same origin)
   const url = `${baseUrl || ''}/api/v1/insights/search?q=${encodeURIComponent(
     query
   )}&limit=${encodeURIComponent(limit)}`;
@@ -679,5 +775,3 @@ export const searchInsights = async (query, limit = 5) => {
   const data = await res.json();
   return data?.data || [];
 };
-
-
