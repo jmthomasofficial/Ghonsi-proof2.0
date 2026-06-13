@@ -100,12 +100,12 @@ const UserType = () => {
       }
       // For professionals, no additional table needed - profiles table handles everything
 
-      // Navigate based on user type
+      // Navigate based on user type (UPDATED ROUTES)
       setTimeout(() => {
         if (type === 'hirer') {
-          router.push('/createProfileHirers');
+          router.push('/hirers/domain-questions');
         } else {
-          router.push('/createProfile');
+          router.push('/professionals/domain-questions');
         }
       }, 800);
     } catch (error) {
