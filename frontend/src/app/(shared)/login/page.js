@@ -17,10 +17,6 @@ function LoginInner() {
   const [message, setMessage] = useState('');
   const [isGetStarted, setIsGetStarted] = useState(false);
   const [hasSigned, setHasSigned] = useState(false);
-  
-  // New states for inline role selection
-  const [needsRoleSelection, setNeedsRoleSelection] = useState(false);
-  const [authUserId, setAuthUserId] = useState(null);
 
   const router = useRouter();
   const location = usePathname();
@@ -143,6 +139,8 @@ function LoginInner() {
         let resolvedUserType = profile?.user_type || null;
 
         setHasSigned(true);
+        setMessage('✅ Wallet verified! Redirecting...');
+
         localStorage.setItem('auth_method', 'wallet');
         localStorage.setItem('last_login', new Date().toISOString());
         window.dispatchEvent(new Event('auth-state-changed'));
@@ -161,19 +159,14 @@ function LoginInner() {
               console.warn('Failed to set user_type from role param:', e);
               resolvedUserType = roleParam;
             }
-            setMessage('✅ Wallet verified! Redirecting...');
             setTimeout(() => {
               routeAfterUserType({ userId: authResult.userId, currentUserType: resolvedUserType });
             }, 800);
           } else {
-            // SHOW INLINE ROLE SELECTION
-            setAuthUserId(authResult.userId);
-            setNeedsRoleSelection(true);
-            setIsLoading(false);
-            return;
+            // Reverted back to routing to user-type page
+            setTimeout(() => router.push('/user-type'), 1000);
           }
         } else {
-          setMessage('✅ Wallet verified! Redirecting...');
           setTimeout(() => {
             routeAfterUserType({ userId: authResult.userId, currentUserType: resolvedUserType });
           }, 800);
@@ -233,6 +226,7 @@ function LoginInner() {
 
     try {
       const result = await verifyOTP(trimmed, otpCode);
+      setMessage('Successfully signed in!');
       window.dispatchEvent(new Event('auth-state-changed'));
 
       const userId = result.user?.id;
@@ -253,19 +247,15 @@ function LoginInner() {
             console.warn('Failed to set user_type from role param (email):', e2);
             resolvedUserType = roleParam;
           }
-          setMessage('Successfully signed in!');
+
           setTimeout(() => {
             routeAfterUserType({ userId, currentUserType: resolvedUserType });
           }, 800);
         } else {
-          // SHOW INLINE ROLE SELECTION
-          setAuthUserId(userId);
-          setNeedsRoleSelection(true);
-          setIsLoading(false);
-          return;
+          // Reverted back to routing to user-type page
+          setTimeout(() => router.push('/user-type'), 1000);
         }
       } else {
-        setMessage('Successfully signed in!');
         setTimeout(() => {
           supabase
             .from('profiles')
@@ -287,75 +277,12 @@ function LoginInner() {
     }
   };
 
-  // Handle the user clicking "Professional" or "Hirer" from the new inline UI
-  const handleInlineRoleSelection = async (role) => {
-    setIsLoading(true);
-    try {
-      await supabase
-        .from('profiles')
-        .update({ user_type: role })
-        .eq('user_id', authUserId);
-      
-      routeAfterUserType({ userId: authUserId, currentUserType: role });
-    } catch (error) {
-      console.error('Error updating role:', error);
-      setMessage('Failed to set account type. Please try again.');
-      setIsLoading(false);
-    }
-  };
-
   const isSuccess =
     message.startsWith('✅') ||
     message.startsWith('Wallet verified') ||
     message.startsWith('Successfully') ||
     message.startsWith('OTP sent');
 
-  // If the user just signed up without a role, show this selection screen inline
-  if (needsRoleSelection) {
-    return (
-      <main>
-        <div className="mx-auto py-10 px-5 text-center flex flex-col max-w-md">
-          <h2 className="mt-[115px] text-2xl font-bold text-white mb-2.5">
-            Choose Account Type
-          </h2>
-          <p className="text-sm text-[#ccc] leading-[1.5] mb-[30px]">
-            How do you want to use Ghonsi Proof?
-          </p>
-          
-          <div className="flex flex-col gap-4">
-            <button 
-              onClick={() => handleInlineRoleSelection('talent')}
-              disabled={isLoading}
-              className="w-full py-5 px-6 bg-white/5 border border-white/20 rounded-xl text-white hover:border-[#C19A4A] hover:bg-white/10 transition-all text-left flex flex-col gap-2 disabled:opacity-50"
-            >
-              <span className="text-lg font-bold text-[#C19A4A]">I am a Professional</span>
-              <span className="text-sm text-white/60 font-normal">I want to build my verified on-chain portfolio</span>
-            </button>
-            
-            <button 
-              onClick={() => handleInlineRoleSelection('hirer')}
-              disabled={isLoading}
-              className="w-full py-5 px-6 bg-white/5 border border-white/20 rounded-xl text-white hover:border-[#C19A4A] hover:bg-white/10 transition-all text-left flex flex-col gap-2 disabled:opacity-50"
-            >
-              <span className="text-lg font-bold text-[#C19A4A]">I am a Hirer</span>
-              <span className="text-sm text-white/60 font-normal">I want to find and hire verified Web3 talent</span>
-            </button>
-          </div>
-
-          {isLoading && (
-            <p className="text-[#C19A4A] text-sm text-center mt-6 animate-pulse">
-              Setting up your account...
-            </p>
-          )}
-          {message && !isLoading && (
-            <p className="text-red-400 text-sm text-center mt-6">{message}</p>
-          )}
-        </div>
-      </main>
-    );
-  }
-
-  // Standard Login UI
   return (
     <main>
       <div className="mx-auto py-10 px-5 text-center flex flex-col">
