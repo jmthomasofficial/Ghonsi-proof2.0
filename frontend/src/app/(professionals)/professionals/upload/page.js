@@ -650,8 +650,8 @@ function Upload() {
         );
       }
 
-      // Anchor program enforces max 59 chars — CIDv0 is 46, CIDv1 is 59
-      const safeCid = fileCid.slice(0, 59);
+      // Anchor program enforces max 43 chars — CIDv0 is 46, CIDv1 is 43
+      const safeCid = fileCid.slice(0, 43);
 
       // ✅ CRITICAL: Validate ALL required fields BEFORE proceeding
       const requiredFields = {
@@ -1068,8 +1068,8 @@ function Upload() {
                               }
                             }}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${isSelected
-                                ? 'bg-[#C19A4A] text-[#0B0F1B] border-2 border-[#C19A4A]'
-                                : 'bg-[#C19A4A]/10 text-[#C19A4A] border-2 border-[#C19A4A]/30 hover:border-[#C19A4A]/60'
+                              ? 'bg-[#C19A4A] text-[#0B0F1B] border-2 border-[#C19A4A]'
+                              : 'bg-[#C19A4A]/10 text-[#C19A4A] border-2 border-[#C19A4A]/30 hover:border-[#C19A4A]/60'
                               }`}
                           >
                             {isSelected && <X size={14} className="shrink-0" />}
