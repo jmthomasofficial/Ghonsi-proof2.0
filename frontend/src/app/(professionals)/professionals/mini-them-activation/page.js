@@ -69,7 +69,7 @@ export default function MiniMeActivationProfessionals() {
     // e.g., await createMiniThemAgent(userId);
     
     // Route to chat
-    router.push('/professionals/mini-me-chat');
+    router.push('/professionals/mini-them-chat');
   };
 
   return (
