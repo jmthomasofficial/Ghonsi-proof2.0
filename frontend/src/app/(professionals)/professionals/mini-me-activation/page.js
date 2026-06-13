@@ -7,10 +7,8 @@ export default function MiniMeActivationProfessionalsRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    // This route exists because some flows currently redirect users here:
-    // `/professionals/mini-me-activation` should behave the same as
-    // `/professionals/mini-them-activation`.
-    router.replace('/professionals/mini-them-activation');
+    // Replace legacy route with the correct handover step.
+    router.replace('/mini-them-handover');
   }, [router]);
 
   return null;

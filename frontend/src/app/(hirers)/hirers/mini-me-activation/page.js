@@ -1,0 +1,15 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+
+export default function MiniMeActivationHirersRedirect() {
+  const router = useRouter();
+
+  useEffect(() => {
+    // Replace legacy route with the correct handover step.
+    router.replace('/mini-them-handover');
+  }, [router]);
+
+  return null;
+}
