@@ -48,7 +48,7 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
-        // UPDATED: Route straight to domain questions instead of create-profile
+        // UPDATED: Route straight to domain questions
         if (!domainHirerRow) {
           router.push('/hirers/domain-questions');
         } else {
@@ -64,7 +64,7 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
-        // UPDATED: Route straight to domain questions instead of create-profile
+        // UPDATED: Route straight to domain questions
         if (!domainTalentRow) {
           router.push('/professionals/domain-questions');
         } else {
@@ -166,7 +166,7 @@ function LoginInner() {
               routeAfterUserType({ userId: authResult.userId, currentUserType: resolvedUserType });
             }, 800);
           } else {
-            // SHOW INLINE ROLE SELECTION INSTEAD OF 404 ROUTE
+            // SHOW INLINE ROLE SELECTION
             setAuthUserId(authResult.userId);
             setNeedsRoleSelection(true);
             setIsLoading(false);
@@ -258,7 +258,7 @@ function LoginInner() {
             routeAfterUserType({ userId, currentUserType: resolvedUserType });
           }, 800);
         } else {
-          // SHOW INLINE ROLE SELECTION INSTEAD OF 404 ROUTE
+          // SHOW INLINE ROLE SELECTION
           setAuthUserId(userId);
           setNeedsRoleSelection(true);
           setIsLoading(false);
