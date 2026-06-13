@@ -38,7 +38,8 @@ function MiniThemControl() {
         const userAgent = await getUserAgent(currentUser.id);
 
         if (!userAgent) {
-          router.push('/professionals/mini-them');
+          // UPDATED: Routes to the new activation page if an agent doesn't exist yet
+          router.push('/professionals/mini-me-activation');
           return;
         }
         setAgent(userAgent);
@@ -231,7 +232,7 @@ function MiniThemControl() {
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[
-              { label: 'Total Tasks',  value: stats?.total_tasks || 0,       color: 'text-white' },
+              { label: 'Total Tasks',  value: stats?.total_tasks || 0,      color: 'text-white' },
               { label: 'Completed',    value: stats?.completed || 0,          color: 'text-green-400' },
               { label: 'Pending',      value: stats?.pending_approval || 0,   color: 'text-yellow-400' },
               { label: 'Approved',     value: stats?.approved || 0,           color: 'text-blue-400' },

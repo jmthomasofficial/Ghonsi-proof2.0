@@ -1,9 +1,9 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Upload, User, CheckCircle2, Loader2 } from 'lucide-react';
+import { Bot, Upload, User, Loader2 } from 'lucide-react';
 
-export default function MiniThemChatPlaceholder() {
+export default function MiniMeChat() {
   const router = useRouter();
   const [firstAiResponseReceived, setFirstAiResponseReceived] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -14,7 +14,7 @@ export default function MiniThemChatPlaceholder() {
     const t = setTimeout(() => {
       setFirstAiResponseReceived(true);
       setLoading(false);
-    }, 1200);
+    }, 1500);
     return () => clearTimeout(t);
   }, []);
 
@@ -28,45 +28,46 @@ export default function MiniThemChatPlaceholder() {
 
           <h1 className="text-3xl font-semibold mb-3">Mini-Me Chat</h1>
           <p className="text-white/60 text-base mb-8 max-w-xl leading-relaxed">
-            This is the placeholder step for the routing chain. After the first AI response,
-            you’ll see the required actions below.
+            I am your personal AI co-pilot. I've analyzed your market and am ready to assist you. What would you like to build first?
           </p>
 
           {loading ? (
-            <div className="flex items-center gap-3 text-white/70">
-              <Loader2 className="animate-spin" />
+            <div className="flex items-center gap-3 text-white/70 bg-white/5 px-6 py-4 rounded-xl border border-white/10">
+              <Loader2 className="animate-spin text-[#C19A4A]" />
               Waiting for first AI response...
             </div>
           ) : (
             <>
               {firstAiResponseReceived && (
-                <div className="w-full space-y-3">
-                  <button
-                    onClick={() => router.push('/professionals/create-profile')}
-                    className="w-full bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-bold px-8 py-3.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <User className="w-4 h-4" />
-                    Complete Profile
-                  </button>
+                <div className="w-full max-w-lg space-y-4 animate-[fadeIn_0.5s_ease-in-out]">
+                  <div className="bg-[#0B0F1B]/50 border border-white/10 rounded-xl p-6 mb-8 text-left relative">
+                    <p className="text-white/80 text-sm leading-relaxed">
+                      "Hello! I am ready to help you optimize your marketing portfolio. To get the most out of my capabilities, please complete your profile or upload your first piece of proof so I can start learning your specific style."
+                    </p>
+                  </div>
 
-                  <button
-                    onClick={() => router.push('/professionals/upload')}
-                    className="w-full bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-bold px-8 py-3.5 rounded-lg transition-all transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2"
-                  >
-                    <Upload className="w-4 h-4" />
-                    Upload Proof
-                  </button>
+                  <div className="flex flex-col sm:flex-row gap-3 mt-4">
+                    <button
+                      onClick={() => router.push('/professionals/create-profile')}
+                      className="flex-1 py-3 rounded-xl border border-[#C19A4A] text-[#C19A4A] font-semibold hover:bg-[#C19A4A]/10 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <User className="w-4 h-4" />
+                      Complete Profile
+                    </button>
+                    <button
+                      onClick={() => router.push('/professionals/upload')}
+                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Upload className="w-4 h-4" />
+                      Upload Proof
+                    </button>
+                  </div>
 
-                  <div className="text-white/50 text-xs pt-2">
-                    After either action, return to the dashboard to continue the flow.
-                    (Those pages should already navigate to <span className="text-[#C19A4A]">/professionals/dashboard</span>.)
+                  <div className="text-white/50 text-xs pt-4">
+                    After either action, you will be taken to your dashboard to manage your full portfolio.
                   </div>
                 </div>
               )}
-
-              <div className="mt-8 text-white/40 text-xs">
-                If you already have chat implemented, replace this placeholder with the real chat UI—keep the two button redirect targets unchanged.
-              </div>
             </>
           )}
         </div>

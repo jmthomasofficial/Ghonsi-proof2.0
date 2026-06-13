@@ -79,9 +79,6 @@ function AuthCallbackInner() {
 
       setTimeout(async () => {
         // Talent chain:
-        // /login?role=talent → after auth, check domain_questions_professionals by user_id
-        // No record → /professionals/create-profile
-        // Record exists → /professionals/dashboard
         if (resolvedRole === 'talent') {
           const { data: domainRow } = await supabase
             .from('domain_questions_professionals')
@@ -89,15 +86,13 @@ function AuthCallbackInner() {
             .eq('user_id', session.user.id)
             .maybeSingle();
 
-          if (!domainRow) router.push('/professionals/create-profile');
+          // UPDATED: Route straight to domain questions instead of create-profile
+          if (!domainRow) router.push('/professionals/domain-questions');
           else router.push('/professionals/dashboard');
           return;
         }
 
         // Hirer chain:
-        // /login?role=hirer → after auth, check domain_questions_hirers by user_id
-        // No record → /hirers/create-profile
-        // Record exists → /hirers/dashboard
         if (resolvedRole === 'hirer') {
           const { data: domainRow } = await supabase
             .from('domain_questions_hirers')
@@ -105,7 +100,8 @@ function AuthCallbackInner() {
             .eq('user_id', session.user.id)
             .maybeSingle();
 
-          if (!domainRow) router.push('/hirers/create-profile');
+          // UPDATED: Route straight to domain questions instead of create-profile
+          if (!domainRow) router.push('/hirers/domain-questions');
           else router.push('/hirers/dashboard');
           return;
         }

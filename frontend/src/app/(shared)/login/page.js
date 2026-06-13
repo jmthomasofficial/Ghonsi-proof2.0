@@ -48,8 +48,9 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
+        // UPDATED: Route straight to domain questions instead of create-profile
         if (!domainHirerRow) {
-          router.push('/hirers/create-profile');
+          router.push('/hirers/domain-questions');
         } else {
           router.push('/hirers/dashboard');
         }
@@ -63,8 +64,9 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
+        // UPDATED: Route straight to domain questions instead of create-profile
         if (!domainTalentRow) {
-          router.push('/professionals/create-profile');
+          router.push('/professionals/domain-questions');
         } else {
           router.push('/professionals/dashboard');
         }
