@@ -15,6 +15,9 @@ const DashboardHirers = () => {
   const [hirerProfile, setHirerProfile] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
+  const [selectedJobDetails, setSelectedJobDetails] = useState(null);
+  const [selectedApplicant, setSelectedApplicant] = useState(null);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const [stats, setStats] = useState([
     { label: 'Active Jobs', value: '0', icon: Briefcase, color: '#C19A4A' },
     { label: 'Total Applicants', value: '0', icon: Users, color: '#C19A4A' },
@@ -28,6 +31,8 @@ const DashboardHirers = () => {
       try {
         setLoading(true);
         const user = await getCurrentUser();
+        
+        console.log('🔍 Loading hirer dashboard data for user:', user?.id);
         
         if (!user) {
           router.push('/login');
@@ -49,13 +54,19 @@ const DashboardHirers = () => {
         // Load hirer profile
         const profile = await getHirerProfile(user.id);
         setHirerProfile(profile);
+        console.log('✅ Hirer profile loaded:', profile);
 
         // Load jobs
         const jobsData = await getHirerJobs(user.id);
         setJobs(jobsData);
+        console.log('✅ Jobs loaded:', jobsData?.length, 'jobs');
 
         // Load applicants
         const applicantsData = await getHirerApplicants(user.id);
+        console.log('✅ Applicants data received:', {
+          count: applicantsData?.length || 0,
+          data: applicantsData
+        });
         setApplicants(applicantsData);
 
         // Calculate stats
@@ -64,6 +75,8 @@ const DashboardHirers = () => {
         const pendingReviews = applicantsData.filter(app => app.status === 'pending' || app.status === 'under_review').length;
         const hired = applicantsData.filter(app => app.status === 'hired').length;
 
+        console.log('📊 Stats calculated:', { activeJobs, totalApplicants, pendingReviews, hired });
+
         setStats([
           { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
           { label: 'Total Applicants', value: totalApplicants.toString(), icon: Users, color: '#C19A4A' },
@@ -71,7 +84,7 @@ const DashboardHirers = () => {
           { label: 'Hired', value: hired.toString(), icon: CheckCircle, color: '#C19A4A' }
         ]);
       } catch (error) {
-        console.error('Error loading hirer data:', error);
+        console.error('❌ Error loading hirer data:', error);
       } finally {
         setLoading(false);
       }
@@ -137,6 +150,64 @@ const DashboardHirers = () => {
   // Get applicant count for a job
   const getApplicantCount = (jobId) => {
     return applicants.filter(app => app.job_id === jobId).length;
+  };
+
+  // Handle application review
+  const handleReviewApplication = (applicant) => {
+    setSelectedApplicant(applicant);
+    setShowReviewModal(true);
+  };
+
+  const handleUpdateApplicationStatus = async (status) => {
+    if (!selectedApplicant) return;
+    
+    try {
+      console.log('🔄 Updating application status:', {
+        applicationId: selectedApplicant.id,
+        newStatus: status,
+        applicantName: selectedApplicant.profiles?.display_name
+      });
+
+      const { data, error } = await supabase
+        .from('job_applications')
+        .update({ status: status })
+        .eq('id', selectedApplicant.id)
+        .select();
+
+      if (error) {
+        console.error('❌ Error updating application status:', error);
+        alert('Failed to update application status');
+        return;
+      }
+
+      console.log('✅ Application status updated successfully:', data);
+
+      // Refresh applicants list
+      const user = await getCurrentUser();
+      if (user) {
+        const applicantsData = await getHirerApplicants(user.id);
+        setApplicants(applicantsData);
+
+        // Recalculate stats
+        const totalApplicants = applicantsData.length;
+        const pendingReviews = applicantsData.filter(app => app.status === 'pending' || app.status === 'under_review').length;
+        const hired = applicantsData.filter(app => app.status === 'accepted').length;
+
+        setStats(prev => [
+          prev[0],
+          { label: 'Total Applicants', value: totalApplicants.toString(), icon: Users, color: '#C19A4A' },
+          { label: 'Pending Reviews', value: pendingReviews.toString(), icon: Clock, color: '#C19A4A' },
+          { label: 'Hired', value: hired.toString(), icon: CheckCircle, color: '#C19A4A' }
+        ]);
+      }
+
+      setShowReviewModal(false);
+      setSelectedApplicant(null);
+      alert(`Application ${status === 'accepted' ? 'approved' : 'rejected'} successfully!`);
+    } catch (error) {
+      console.error('❌ Error in handleUpdateApplicationStatus:', error);
+      alert('An error occurred while updating the application');
+    }
   };
 
   if (loading) {
@@ -332,7 +403,7 @@ const DashboardHirers = () => {
                           <div className="flex flex-wrap items-center gap-3 text-xs text-white/60">
                             <span className="flex items-center gap-1">
                               <Briefcase className="w-3 h-3" />
-                              {job.employment_type || 'Full-time'}
+                              {job.type || 'Full-time'}
                             </span>
                             <span>•</span>
                             <span>{job.location || 'Remote'}</span>
@@ -349,11 +420,11 @@ const DashboardHirers = () => {
                           <span className="text-[#C19A4A] font-semibold">{getApplicantCount(job.id)}</span> applicants
                         </span>
                         <div className="flex items-center gap-2">
-                          <button className="text-white/60 hover:text-[#C19A4A] transition-colors p-2">
+                          <button 
+                            onClick={() => setSelectedJobDetails(job)}
+                            className="text-white/60 hover:text-[#C19A4A] transition-colors p-2"
+                          >
                             <Eye className="w-4 h-4" />
-                          </button>
-                          <button className="text-white/60 hover:text-[#C19A4A] transition-colors p-2">
-                            <Edit className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -426,7 +497,7 @@ const DashboardHirers = () => {
                             </div>
                           )}
                           <p className="text-xs text-white/50">
-                            Applied for: {applicant.job_postings?.title || 'Unknown Position'}
+                            Applied for: {applicant.jobs?.title || 'Unknown Position'}
                           </p>
                         </div>
                       </div>
@@ -491,7 +562,7 @@ const DashboardHirers = () => {
                         <div className="flex flex-wrap items-center gap-3 text-sm text-white/60">
                           <span className="flex items-center gap-1">
                             <Briefcase className="w-4 h-4" />
-                            {job.employment_type || 'Full-time'}
+                            {job.type || 'Full-time'}
                           </span>
                           <span>•</span>
                           <span>{job.location || 'Remote'}</span>
@@ -586,16 +657,53 @@ const DashboardHirers = () => {
                         <div className="flex items-start justify-between mb-3">
                           <div>
                             <h3 className="text-lg font-medium text-white mb-1">
-                              {applicant.profiles?.display_name || 'Anonymous'}
+                              {applicant.profiles?.display_name || 'Anonymous Applicant'}
                             </h3>
-                            <p className="text-sm text-white/60">
-                              {applicant.profiles?.profession || 'Professional'} • {applicant.profiles?.social_links?.experience || 'N/A'}
+                            <p className="text-sm text-white/60 mb-1">
+                              {applicant.profiles?.profession || 'Professional'}
+                              {applicant.profiles?.social_links?.experience && ` • ${applicant.profiles.social_links.experience}`}
                             </p>
+                            {applicant.profiles?.bio && (
+                              <p className="text-xs text-white/50 line-clamp-2 mt-1">{applicant.profiles.bio}</p>
+                            )}
                           </div>
                           <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(applicant.status)}`}>
                             {formatStatus(applicant.status)}
                           </span>
                         </div>
+                        
+                        {/* Application Details */}
+                        <div className="bg-[#0B0F1B] border border-white/10 rounded-lg p-4 mb-3">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                            {applicant.proposal && (
+                              <div>
+                                <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Proposal</p>
+                                <p className="text-sm text-white/80 line-clamp-2">{applicant.proposal}</p>
+                              </div>
+                            )}
+                            {applicant.cover_letter && (
+                              <div>
+                                <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Cover Letter</p>
+                                <p className="text-sm text-white/80 line-clamp-2">{applicant.cover_letter}</p>
+                              </div>
+                            )}
+                          </div>
+                          {applicant.resume && (
+                            <div className="mb-2">
+                              <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Resume</p>
+                              <a href={applicant.resume} target="_blank" rel="noopener noreferrer" className="text-sm text-[#C19A4A] hover:underline">
+                                {applicant.resume.startsWith('http') ? 'View Resume Link' : applicant.resume}
+                              </a>
+                            </div>
+                          )}
+                          {applicant.profile && (
+                            <div>
+                              <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Portfolio</p>
+                              <p className="text-sm text-white/80 line-clamp-2">{applicant.profile}</p>
+                            </div>
+                          )}
+                        </div>
+                        
                         {applicant.profiles?.social_links?.expertise && applicant.profiles.social_links.expertise.length > 0 && (
                           <div className="flex flex-wrap gap-2 mb-4">
                             {applicant.profiles.social_links.expertise.slice(0, 5).map((skill, idx) => (
@@ -614,14 +722,25 @@ const DashboardHirers = () => {
                           </div>
                         )}
                         <div className="flex items-center justify-between pt-4 border-t border-white/10">
-                          <p className="text-xs text-white/50">
-                            Applied for: <span className="text-white/70">{applicant.job_postings?.title || 'Unknown Position'}</span>
-                          </p>
+                          <div>
+                            <p className="text-xs text-white/50">
+                              Applied for: <span className="text-white/70 font-medium">{applicant.jobs?.title || 'Unknown Position'}</span>
+                            </p>
+                            <p className="text-xs text-white/40 mt-1">
+                              {formatDate(applicant.created_at)}
+                            </p>
+                          </div>
                           <div className="flex items-center gap-2">
-                            <button className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all">
+                            <button 
+                              onClick={() => router.push(`/hirers/request?id=${applicant.user_id}`)}
+                              className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all"
+                            >
                               View Profile
                             </button>
-                            <button className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-semibold px-4 py-2 rounded-lg transition-all transform hover:scale-105 active:scale-95">
+                            <button 
+                              onClick={() => handleReviewApplication(applicant)}
+                              className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-semibold px-4 py-2 rounded-lg transition-all transform hover:scale-105 active:scale-95"
+                            >
                               Review Application
                             </button>
                           </div>
@@ -663,9 +782,43 @@ const DashboardHirers = () => {
                       <p className="text-sm text-white/60 mb-3">
                         {hirerProfile.location} • {hirerProfile.timezone}
                       </p>
+                      {hirerProfile.website && (
+                        <p className="text-sm text-white/60 mb-3">
+                          <span className="text-white/40">Website:</span> {hirerProfile.website}
+                        </p>
+                      )}
                       {hirerProfile.description && (
                         <p className="text-sm text-white/70 leading-relaxed mb-4">{hirerProfile.description}</p>
                       )}
+                      
+                      {/* Skills Section */}
+                      {hirerProfile.skills && hirerProfile.skills.length > 0 && (
+                        <div className="mb-4">
+                          <p className="text-xs uppercase tracking-wider text-white/40 mb-2">Looking for skills</p>
+                          <div className="flex flex-wrap gap-2">
+                            {hirerProfile.skills.map((skill, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-white/10 border border-white/20 rounded-full text-white text-xs">
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Engagement Types Section */}
+                      {hirerProfile.engagement_types && hirerProfile.engagement_types.length > 0 && (
+                        <div className="mb-4">
+                          <p className="text-xs uppercase tracking-wider text-white/40 mb-2">Engagement types</p>
+                          <div className="flex flex-wrap gap-2">
+                            {hirerProfile.engagement_types.map((type, idx) => (
+                              <span key={idx} className="px-3 py-1 bg-blue-500/20 border border-blue-500/30 rounded-full text-blue-300 text-xs">
+                                {type}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
                       <button 
                         onClick={() => router.push('/hirers/create-profile')}
                         className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-all flex items-center gap-2"
@@ -695,7 +848,8 @@ const DashboardHirers = () => {
                 </div>
               )}
               
-              <div>
+              {/* Notification Preferences */}
+              <div className="mb-8 pb-8 border-b border-white/10">
                 <label className="block text-[11px] uppercase tracking-widest font-medium text-white/60 mb-3">Notification Preferences</label>
                 <div className="space-y-3">
                   <label className="flex items-center gap-3 cursor-pointer">
@@ -712,10 +866,339 @@ const DashboardHirers = () => {
                   </label>
                 </div>
               </div>
+              
+              {/* Danger Zone - Delete Account */}
+              <div>
+                <label className="block text-[11px] uppercase tracking-widest font-medium text-red-400 mb-3">Danger Zone</label>
+                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="text-base font-semibold text-white mb-2">Delete Account</h3>
+                      <p className="text-sm text-white/60 mb-4">
+                        Permanently delete your account and all associated data. This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={async () => {
+                      if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+                        try {
+                          const user = await getCurrentUser();
+                          if (!user) return;
+                          
+                          // Delete profile data
+                          await supabase.from('hirer_profiles').delete().eq('user_id', user.id);
+                          await supabase.from('profiles').delete().eq('user_id', user.id);
+                          await supabase.from('users').delete().eq('id', user.id);
+                          
+                          // Sign out and redirect
+                          alert('Your account has been deleted.');
+                          router.push('/');
+                        } catch (error) {
+                          console.error('Delete account error:', error);
+                          alert('Failed to delete account. Please try again.');
+                        }
+                      }
+                    }}
+                    className="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-6 py-2.5 rounded-lg transition-all flex items-center gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Account
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* Review Application Modal */}
+      {showReviewModal && selectedApplicant && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+          <div className="bg-[#0B0F1B] border border-white/20 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-[#0B0F1B] border-b border-white/10 p-6 flex items-center justify-between">
+              <h2 className="text-2xl font-semibold text-white">Review Application</h2>
+              <button 
+                onClick={() => {
+                  setShowReviewModal(false);
+                  setSelectedApplicant(null);
+                }}
+                className="text-white/60 hover:text-white transition-colors"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              {/* Applicant Info */}
+              <div className="flex items-start gap-4">
+                <div className="w-20 h-20 rounded-full bg-white/5 border border-white/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  {selectedApplicant.profiles?.avatar_url ? (
+                    <img src={selectedApplicant.profiles.avatar_url} alt={selectedApplicant.profiles.display_name} className="w-full h-full object-cover" />
+                  ) : (
+                    <Users className="w-10 h-10 text-white/40" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-white mb-2">
+                    {selectedApplicant.profiles?.display_name || 'Anonymous Applicant'}
+                  </h3>
+                  <p className="text-sm text-white/60 mb-2">
+                    {selectedApplicant.profiles?.profession || 'Professional'}
+                  </p>
+                  {selectedApplicant.profiles?.bio && (
+                    <p className="text-sm text-white/70 leading-relaxed">{selectedApplicant.profiles.bio}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Job Applied For */}
+              <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Applied For</p>
+                <p className="text-white font-medium">{selectedApplicant.jobs?.title || 'Unknown Position'}</p>
+                <p className="text-xs text-white/50 mt-1">Applied {formatDate(selectedApplicant.created_at)}</p>
+              </div>
+
+              {/* Application Details */}
+              {(selectedApplicant.proposal || selectedApplicant.cover_letter || selectedApplicant.resume || selectedApplicant.profile) && (
+                <div>
+                  <h4 className="text-lg font-semibold text-white mb-3">Application Details</h4>
+                  <div className="space-y-4">
+                    {selectedApplicant.proposal && (
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                        <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Proposal</p>
+                        <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.proposal}</p>
+                      </div>
+                    )}
+                    {selectedApplicant.cover_letter && (
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                        <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Cover Letter</p>
+                        <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.cover_letter}</p>
+                      </div>
+                    )}
+                    {selectedApplicant.resume && (
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                        <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Resume</p>
+                        {selectedApplicant.resume.startsWith('http') ? (
+                          <a href={selectedApplicant.resume} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] hover:underline">
+                            View Resume Link
+                          </a>
+                        ) : (
+                          <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.resume}</p>
+                        )}
+                      </div>
+                    )}
+                    {selectedApplicant.profile && (
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                        <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Portfolio</p>
+                        <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.profile}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Skills */}
+              {selectedApplicant.profiles?.social_links?.expertise && selectedApplicant.profiles.social_links.expertise.length > 0 && (
+                <div>
+                  <h4 className="text-lg font-semibold text-white mb-3">Skills</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedApplicant.profiles.social_links.expertise.map((skill, idx) => (
+                      <span 
+                        key={idx}
+                        className="px-3 py-1.5 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-full text-[#C19A4A] text-sm"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Current Status */}
+              <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Current Status</p>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(selectedApplicant.status)}`}>
+                  {formatStatus(selectedApplicant.status)}
+                </span>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-3 pt-4 border-t border-white/10">
+                <button 
+                  onClick={() => router.push(`/hirers/request?id=${selectedApplicant.user_id}`)}
+                  className="w-full bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+                >
+                  <Eye className="w-4 h-4" />
+                  View Full Profile
+                </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <button 
+                    onClick={() => handleUpdateApplicationStatus('rejected')}
+                    className="bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-400 px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    Reject
+                  </button>
+                  <button 
+                    onClick={() => handleUpdateApplicationStatus('accepted')}
+                    className="bg-[#C19A4A] hover:bg-[#A8863D] text-black px-6 py-3 rounded-lg font-semibold transition-all flex items-center justify-center gap-2"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    Approve
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Job Details Modal */}
+      {selectedJobDetails && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+          <div className="bg-[#0B0F1B] border border-white/20 rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-[#0B0F1B] border-b border-white/10 p-6 flex items-center justify-between">
+              <h2 className="text-2xl font-semibold text-white">Job Details</h2>
+              <button 
+                onClick={() => setSelectedJobDetails(null)}
+                className="text-white/60 hover:text-white transition-colors"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              {/* Title and Status */}
+              <div>
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex-1">
+                    <h3 className="text-2xl font-bold text-white mb-2">{selectedJobDetails.title}</h3>
+                    <div className="flex items-center gap-3 text-white/60 mb-2">
+                      <span className="flex items-center gap-1">
+                        <Building2 className="w-4 h-4" />
+                        {selectedJobDetails.company}
+                      </span>
+                      <span>•</span>
+                      <span>{selectedJobDetails.location || 'Remote'}</span>
+                    </div>
+                  </div>
+                  <span className={`px-4 py-2 rounded-full text-sm font-medium border ${getStatusColor(selectedJobDetails.status)}`}>
+                    {formatStatus(selectedJobDetails.status)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Job Info */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                  <p className="text-xs text-white/60 uppercase tracking-wider mb-1">Job Type</p>
+                  <p className="text-white font-medium">{selectedJobDetails.type || 'Full-time'}</p>
+                </div>
+                {selectedJobDetails.salary && (
+                  <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                    <p className="text-xs text-white/60 uppercase tracking-wider mb-1">Salary</p>
+                    <p className="text-white font-medium">{selectedJobDetails.salary}</p>
+                  </div>
+                )}
+                <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                  <p className="text-xs text-white/60 uppercase tracking-wider mb-1">Remote</p>
+                  <p className="text-white font-medium">{selectedJobDetails.remote ? 'Yes' : 'No'}</p>
+                </div>
+                <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                  <p className="text-xs text-white/60 uppercase tracking-wider mb-1">Posted</p>
+                  <p className="text-white font-medium">{formatDate(selectedJobDetails.created_at)}</p>
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <h4 className="text-lg font-semibold text-white mb-3">Description</h4>
+                <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                  <p className="text-white/80 whitespace-pre-wrap">{selectedJobDetails.description}</p>
+                </div>
+              </div>
+
+              {/* Requirements */}
+              {selectedJobDetails.requirements && (
+                <div>
+                  <h4 className="text-lg font-semibold text-white mb-3">Requirements</h4>
+                  <div className="bg-white/5 border border-white/10 rounded-lg p-4">
+                    <p className="text-white/80 whitespace-pre-wrap">{selectedJobDetails.requirements}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Tags */}
+              {selectedJobDetails.tags && selectedJobDetails.tags.length > 0 && (
+                <div>
+                  <h4 className="text-lg font-semibold text-white mb-3">Tags</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedJobDetails.tags.map((tag, idx) => (
+                      <span 
+                        key={idx}
+                        className="px-3 py-1.5 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-full text-[#C19A4A] text-sm"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Budget & Timeline */}
+              {(selectedJobDetails.budget || selectedJobDetails.timeline) && (
+                <div className="grid grid-cols-2 gap-4">
+                  {selectedJobDetails.budget && (
+                    <div>
+                      <h4 className="text-sm font-semibold text-white mb-2">Budget</h4>
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-3">
+                        <p className="text-white/80">{selectedJobDetails.budget}</p>
+                      </div>
+                    </div>
+                  )}
+                  {selectedJobDetails.timeline && (
+                    <div>
+                      <h4 className="text-sm font-semibold text-white mb-2">Timeline</h4>
+                      <div className="bg-white/5 border border-white/10 rounded-lg p-3">
+                        <p className="text-white/80">{selectedJobDetails.timeline}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Attachment */}
+              {selectedJobDetails.attachment_url && (
+                <div>
+                  <h4 className="text-lg font-semibold text-white mb-3">Attachment</h4>
+                  <a 
+                    href={selectedJobDetails.attachment_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-lg p-4 hover:border-[#C19A4A]/50 transition-colors"
+                  >
+                    <span className="text-white/80">View Attachment</span>
+                  </a>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-4 border-t border-white/10">
+                <button 
+                  onClick={() => setSelectedJobDetails(null)}
+                  className="flex-1 bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white px-6 py-3 rounded-lg font-semibold transition-all"
+                >
+                  Close
+                </button>
+                <button className="flex-1 bg-[#C19A4A] hover:bg-[#A8863D] text-black px-6 py-3 rounded-lg font-semibold transition-all">
+                  View Applicants ({getApplicantCount(selectedJobDetails.id)})
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

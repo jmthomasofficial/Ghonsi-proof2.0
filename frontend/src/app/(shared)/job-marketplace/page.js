@@ -1,10 +1,68 @@
 'use client';
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { Briefcase, TrendingUp, Users, Building2 } from 'lucide-react';
 import JobBoard from '@/components/professionals/JobBoard';
+import { supabase } from '@/lib/supabaseClient';
 
 const JobMarketplace = () => {
   const jobBoardRef = useRef(null);
+  const [stats, setStats] = useState([
+    { icon: Briefcase, label: 'Active Jobs', value: '0', color: 'text-blue-400' },
+    { icon: Users, label: 'Job Seekers', value: '0', color: 'text-green-400' },
+    { icon: Building2, label: 'Companies', value: '0', color: 'text-purple-400' },
+    { icon: TrendingUp, label: 'Hired This Week', value: '0', color: 'text-[#C19A4A]' }
+  ]);
+
+  useEffect(() => {
+    loadStats();
+  }, []);
+
+  const loadStats = async () => {
+    try {
+      // Get active jobs count
+      const { count: activeJobsCount } = await supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'active');
+
+      // Get job seekers (professionals) count
+      const { count: jobSeekersCount } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_type', 'professional');
+
+      // Get companies count
+      const { count: companiesCount } = await supabase
+        .from('hirer_profiles')
+        .select('*', { count: 'exact', head: true });
+
+      // Get hired this week count
+      const oneWeekAgo = new Date();
+      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+      const { count: hiredThisWeekCount } = await supabase
+        .from('job_applications')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'hired')
+        .gte('updated_at', oneWeekAgo.toISOString());
+
+      // Format numbers
+      const formatNumber = (num) => {
+        if (num >= 1000) {
+          return (num / 1000).toFixed(1).replace('.0', '') + 'k';
+        }
+        return num.toString();
+      };
+
+      setStats([
+        { icon: Briefcase, label: 'Active Jobs', value: formatNumber(activeJobsCount || 0), color: 'text-blue-400' },
+        { icon: Users, label: 'Job Seekers', value: formatNumber(jobSeekersCount || 0), color: 'text-green-400' },
+        { icon: Building2, label: 'Companies', value: formatNumber(companiesCount || 0), color: 'text-purple-400' },
+        { icon: TrendingUp, label: 'Hired This Week', value: formatNumber(hiredThisWeekCount || 0), color: 'text-[#C19A4A]' }
+      ]);
+    } catch (error) {
+      console.error('Error loading stats:', error);
+    }
+  };
 
   const handlePostJobClick = () => {
     if (jobBoardRef.current) {
@@ -33,12 +91,7 @@ const JobMarketplace = () => {
 
         {/* Stats Bar */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-8 sm:mb-12">
-          {[
-            { icon: Briefcase, label: 'Active Jobs', value: '234', color: 'text-blue-400' },
-            { icon: Users, label: 'Job Seekers', value: '1.2k', color: 'text-green-400' },
-            { icon: Building2, label: 'Companies', value: '89', color: 'text-purple-400' },
-            { icon: TrendingUp, label: 'Hired This Week', value: '47', color: 'text-[#C19A4A]' }
-          ].map((stat, idx) => (
+          {stats.map((stat, idx) => (
             <div key={idx} className="bg-[#151925] rounded-lg sm:rounded-xl p-3 sm:p-5 border border-[#C19A4A]/20 hover:border-[#C19A4A]/40 transition-all">
               <stat.icon className={`${stat.color} mb-2 sm:mb-3`} size={24} />
               <p className="text-xl sm:text-3xl font-bold mb-0.5 sm:mb-1">{stat.value}</p>

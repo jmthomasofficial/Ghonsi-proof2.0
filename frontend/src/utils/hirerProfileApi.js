@@ -89,13 +89,13 @@ export const hirerProfileExists = async (userId) => {
 export const getHirerJobs = async (userId) => {
   try {
     const { data, error } = await supabase
-      .from('job_postings')
+      .from('jobs')
       .select('*')
-      .eq('hirer_id', userId)
+      .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.warn('job_postings table not found:', error.message);
+      console.warn('jobs table error:', error.message);
       return [];
     }
     return data || [];
@@ -110,23 +110,78 @@ export const getHirerJobs = async (userId) => {
  */
 export const getHirerApplicants = async (userId) => {
   try {
-    const { data, error } = await supabase
-      .from('job_applications')
-      .select(`
-        *,
-        job_postings!inner(hirer_id, title),
-        profiles(display_name, profession, avatar_url, social_links)
-      `)
-      .eq('job_postings.hirer_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.warn('job_applications table not found:', error.message);
+    console.log('🔍 Fetching applicants for hirer:', userId);
+    
+    // First, get all jobs for this hirer
+    const { data: hirerJobs, error: jobsError } = await supabase
+      .from('jobs')
+      .select('id, title')
+      .eq('user_id', userId);
+    
+    if (jobsError) {
+      console.error('❌ Error fetching hirer jobs:', jobsError);
       return [];
     }
-    return data || [];
+    
+    console.log('✅ Hirer jobs found:', hirerJobs?.length || 0, hirerJobs);
+    
+    if (!hirerJobs || hirerJobs.length === 0) {
+      console.log('⚠️ No jobs found for hirer');
+      return [];
+    }
+    
+    const jobIds = hirerJobs.map(job => job.id);
+    console.log('📋 Job IDs:', jobIds);
+    
+    // Fetch applications for these jobs
+    const { data: applications, error: appsError } = await supabase
+      .from('job_applications')
+      .select('*')
+      .in('job_id', jobIds)
+      .order('created_at', { ascending: false });
+    
+    if (appsError) {
+      console.error('❌ Error fetching applications:', appsError);
+      return [];
+    }
+    
+    console.log('✅ Raw applications found:', applications?.length || 0, applications);
+    
+    if (!applications || applications.length === 0) {
+      return [];
+    }
+    
+    // Manually fetch job details and profile details for each application
+    const enrichedApplications = await Promise.all(
+      applications.map(async (app) => {
+        // Fetch job details
+        const { data: job } = await supabase
+          .from('jobs')
+          .select('id, title, company, location, type')
+          .eq('id', app.job_id)
+          .single();
+        
+        // Fetch profile details
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('user_id, display_name, profession, avatar_url, social_links, bio')
+          .eq('user_id', app.user_id)
+          .single();
+        
+        return {
+          ...app,
+          jobs: job,
+          profiles: profile
+        };
+      })
+    );
+    
+    console.log('✅ Enriched applications:', enrichedApplications?.length || 0);
+    console.log('📄 Applications data:', enrichedApplications);
+    
+    return enrichedApplications || [];
   } catch (err) {
-    console.warn('Error fetching applicants:', err);
+    console.error('❌ Error in getHirerApplicants:', err);
     return [];
   }
 };

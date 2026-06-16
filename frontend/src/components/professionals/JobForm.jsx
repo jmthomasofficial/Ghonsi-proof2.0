@@ -7,15 +7,29 @@ const JobForm = ({ onCreate }) => {
   const [location, setLocation] = useState('Remote');
   const [type, setType] = useState('Full-time');
   const [salary, setSalary] = useState('');
+  const [currency, setCurrency] = useState('$');
   const [description, setDescription] = useState('');
   const [requirements, setRequirements] = useState('');
   const [tags, setTags] = useState('');
   const [remote, setRemote] = useState(true);
 
+  const formatSalary = (value) => {
+    const num = value.replace(/,/g, '');
+    if (!num) return '';
+    return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  };
+
+  const handleSalaryChange = (e) => {
+    const value = e.target.value.replace(/[^0-9]/g, '');
+    setSalary(formatSalary(value));
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const job = {
-      title, company, location, type, salary, description,
+      title, company, location, type, 
+      salary: salary ? `${currency}${salary}` : '', 
+      description,
       requirements, tags: tags.split(',').map(t => t.trim()).filter(Boolean), remote
     };
     onCreate(job);
@@ -35,7 +49,13 @@ const JobForm = ({ onCreate }) => {
           <option>Part-time</option>
           <option>Contract</option>
         </select>
-        <input value={salary} onChange={e=>setSalary(e.target.value)} placeholder="Salary range (optional)" className="bg-[#0B0F1B] border border-[#2A2E3D] rounded px-3 py-2 text-white" />
+        <div className="flex items-center bg-[#0B0F1B] border border-[#2A2E3D] rounded overflow-hidden">
+          <select value={currency} onChange={e=>setCurrency(e.target.value)} className="bg-transparent border-r border-[#2A2E3D] px-2 py-2 text-[#C19A4A] outline-none font-semibold">
+            <option value="$">$</option>
+            <option value="₦">₦</option>
+          </select>
+          <input value={salary} onChange={handleSalaryChange} placeholder="Salary range (optional)" className="flex-1 bg-transparent px-3 py-2 text-white outline-none" />
+        </div>
       </div>
 
       <textarea required value={description} onChange={e=>setDescription(e.target.value)} placeholder="Job description" rows={5} className="w-full bg-[#0B0F1B] border border-[#2A2E3D] rounded px-3 py-2 text-white" />

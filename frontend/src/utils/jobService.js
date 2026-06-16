@@ -1,154 +1,159 @@
-/*
-  Lightweight job service with backend API fallback and localStorage persistence.
-*/
-const API_PREFIX = '/api';
-const LS_KEY = 'jobs_v1';
+import { supabase } from '@/lib/supabaseClient';
 
-async function safeJson(res) {
-  try {
-    return await res.json();
-  } catch (e) {
-    return null;
-  }
-}
+/*
+  Job service with Supabase backend.
+*/
 
 export async function fetchJobs() {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs`);
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && (json.success || Array.isArray(json))) return json.data || json;
-    }
+    const { data, error } = await supabase
+      .from('jobs')
+      .select('*')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
   } catch (err) {
-    console.warn('Jobs API not available:', err.message);
+    console.error('Error fetching jobs:', err);
+    return [];
   }
-  const raw = localStorage.getItem(LS_KEY);
-  if (!raw) return [];
-  try { return JSON.parse(raw); } catch (e) { return []; }
 }
 
 export async function createJob(job) {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(job)
-    });
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && json.success) return json.data;
-    }
-  } catch (err) {
-    console.warn('createJob API failed:', err.message);
-  }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('User not authenticated');
 
-  // fallback to localStorage
-  const list = await fetchJobs();
-  const id = String(Date.now());
-  const newJob = { ...job, id, posted_at: new Date().toISOString(), applicants: [] };
-  list.unshift(newJob);
-  localStorage.setItem(LS_KEY, JSON.stringify(list));
-  return newJob;
+    const { data, error } = await supabase
+      .from('jobs')
+      .insert([{
+        user_id: user.id,
+        title: job.title,
+        company: job.company,
+        location: job.location || 'Remote',
+        type: job.type || 'Full-time',
+        salary: job.salary,
+        description: job.description,
+        requirements: job.requirements,
+        tags: job.tags || [],
+        remote: job.remote !== undefined ? job.remote : true,
+        status: 'active'
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  } catch (err) {
+    console.error('Error creating job:', err);
+    throw err;
+  }
 }
 
 export async function applyToJob(jobId, applicant) {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs/${jobId}/apply`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(applicant)
-    });
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && json.success) return json.data;
-    }
-  } catch (err) {
-    console.warn('applyToJob API failed:', err.message);
-  }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('User not authenticated');
 
-  // fallback: update localStorage
-  const list = await fetchJobs();
-  const idx = list.findIndex(j => String(j.id) === String(jobId));
-  if (idx === -1) throw new Error('Job not found');
-  const id = String(Date.now());
-  const appl = { id, status: 'applied', applied_at: new Date().toISOString(), ...applicant };
-  list[idx].applicants = list[idx].applicants || [];
-  list[idx].applicants.push(appl);
-  localStorage.setItem(LS_KEY, JSON.stringify(list));
-  return appl;
+    const { data, error } = await supabase
+      .from('job_applications')
+      .insert([{
+        job_id: jobId,
+        user_id: user.id,
+        status: 'pending',
+        cover_letter: applicant.coverLetter || null,
+        resume: applicant.resume || null,
+        proposal: applicant.proposal || null,
+        profile: applicant.profile || null
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  } catch (err) {
+    console.error('Error applying to job:', err);
+    throw err;
+  }
 }
 
 export async function getApplicants(jobId) {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs/${jobId}/applicants`);
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && json.success) return json.data;
-    }
+    const { data, error } = await supabase
+      .from('job_applications')
+      .select(`
+        *,
+        profiles(display_name, profession, avatar_url, social_links)
+      `)
+      .eq('job_id', jobId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
   } catch (err) {
-    console.warn('getApplicants API failed:', err.message);
+    console.error('Error fetching applicants:', err);
+    return [];
   }
-  const list = await fetchJobs();
-  const job = list.find(j => String(j.id) === String(jobId));
-  return (job && job.applicants) ? job.applicants : [];
 }
 
 export async function updateApplicantStatus(jobId, applicantId, status) {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs/${jobId}/applicants/${applicantId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
-    });
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && json.success) return json.data;
-    }
-  } catch (err) {
-    console.warn('updateApplicantStatus API failed:', err.message);
-  }
+    const { data, error } = await supabase
+      .from('job_applications')
+      .update({ status })
+      .eq('id', applicantId)
+      .eq('job_id', jobId)
+      .select()
+      .single();
 
-  // fallback local update
-  const list = await fetchJobs();
-  const j = list.find(j => String(j.id) === String(jobId));
-  if (!j) throw new Error('Job not found');
-  const a = (j.applicants || []).find(a => String(a.id) === String(applicantId));
-  if (!a) throw new Error('Applicant not found');
-  a.status = status;
-  localStorage.setItem(LS_KEY, JSON.stringify(list));
-  return a;
+    if (error) throw error;
+    return data;
+  } catch (err) {
+    console.error('Error updating applicant status:', err);
+    throw err;
+  }
 }
 
 export async function aiMatch(jobId) {
   try {
-    const res = await fetch(`${API_PREFIX}/jobs/${jobId}/ai-match`, { method: 'POST' });
-    if (res.ok) {
-      const json = await safeJson(res);
-      if (json && json.success) return json.data;
-    }
-  } catch (err) {
-    console.warn('aiMatch API failed:', err.message);
-  }
+    // Get job details
+    const { data: job, error: jobError } = await supabase
+      .from('jobs')
+      .select('*')
+      .eq('id', jobId)
+      .single();
 
-  // fallback simple heuristic scoring
-  const jobs = await fetchJobs();
-  const job = jobs.find(j => String(j.id) === String(jobId));
-  if (!job) return [];
-  const applicants = job.applicants || [];
-  const reqText = ((job.requirements || '') + ' ' + (job.description || '')).toLowerCase();
-  const keywords = (job.tags || []).concat((job.requirements || '').split(/[,\n]/)).map(s => s.trim()).filter(Boolean);
-  const results = applicants.map(a => {
-    const text = ((a.coverLetter || '') + ' ' + (a.resume || '') + ' ' + (a.profile || '')).toLowerCase();
-    let score = 0;
-    keywords.forEach(k => {
-      if (!k) return;
-      if (text.includes(k.toLowerCase())) score += 10;
+    if (jobError) throw jobError;
+
+    // Get applicants
+    const applicants = await getApplicants(jobId);
+
+    // Simple heuristic scoring
+    const reqText = ((job.requirements || '') + ' ' + (job.description || '')).toLowerCase();
+    const keywords = (job.tags || []).concat((job.requirements || '').split(/[,\n]/)).map(s => s.trim()).filter(Boolean);
+    
+    const results = applicants.map(a => {
+      const text = ((a.cover_letter || '') + ' ' + (a.profiles?.profession || '')).toLowerCase();
+      let score = 0;
+      keywords.forEach(k => {
+        if (!k) return;
+        if (text.includes(k.toLowerCase())) score += 10;
+      });
+      if (a.resume || a.profile) score += 10;
+      score = Math.min(100, Math.round((score / (Math.max(1, keywords.length) * 10)) * 100));
+      return { 
+        applicantId: a.id, 
+        score, 
+        reasons: `Matched keywords: ${keywords.filter(k => text.includes(k.toLowerCase())).join(', ')}` 
+      };
     });
-    if (a.resume) score += 10;
-    score = Math.min(100, Math.round((score / (Math.max(1, keywords.length) * 10)) * 100));
-    return { applicantId: a.id, score, reasons: `Matched keywords: ${keywords.filter(k => text.includes(k.toLowerCase())).join(', ')}` };
-  });
-  return results;
+    
+    return results;
+  } catch (err) {
+    console.error('Error in AI match:', err);
+    return [];
+  }
 }
 
 export default {
