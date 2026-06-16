@@ -453,9 +453,9 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         )
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
 
-    // 6. Get auth token
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
+    // 6. Get auth token (must match Edge Function expectations)
+    const { data: { session } } = await supabase.auth.getSession();
+    const jwt = session?.access_token;
 
     // 7. Call Claude via Edge Function
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
@@ -465,9 +465,9 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
       {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${jwt}`,
           'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           model: 'claude-haiku-4-5-20251001',
