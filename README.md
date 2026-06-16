@@ -622,19 +622,29 @@ anchor deploy --provider.cluster devnet
 - **Proof Request**: 0.15 USDT (150,000 lamports)
 - **Proof Upload**: 0.20 USDT (200,000 lamports)
 
-### x402 Protocol Payments
+### 🪙 x402 Protocol Payments & AI Credits
 
-**Network**: Base (Ethereum L2)
-**Token**: USDC
+This project implements a custom **X402 Payment Protocol** on the Solana blockchain. It acts as a Web3-native paywall for premium AI features.
+
+**Network**: Solana
+**Token**: USDC / USDT
 
 #### Payment Flow
-1. User initiates x402 payment
-2. Middleware validates payment request
-3. Payment processed through x402 facilitator
-4. Backend receives payment confirmation
-5. Service is activated
+1. **Zero-Free-Rider Policy:** All premium actions (proposal generation, job applications) strictly check the `profiles.credits` database table before calling external APIs (like Anthropic).
+2. **The 402 Block:** When a user's credit balance reaches `0`, the Supabase Edge Function blocks the AI request and returns an `HTTP 402 Payment Required` status.
+3. **Frontend Interceptor:** The frontend globally intercepts 402 errors and automatically triggers the user's Phantom Wallet to process a top-up transaction.
+4. **Service Activated:** Upon successful Solana transaction, credits are added and the AI action proceeds.
 
----
+### 🚀 Deploying Supabase Edge Functions
+
+Because the X402 gatekeeper logic for the Mini Me chat lives inside a Supabase Edge Function, you must deploy it to the cloud whenever you make changes to `supabase/functions/claude-chat/index.ts`.
+
+**Prerequisites:** Ensure you have the [Supabase CLI](https://supabase.com/docs/guides/cli) installed and are logged in.
+
+**To deploy the Claude Chat function:**
+
+```bash
+npx supabase functions deploy claude-chat
 
 ## 🔧 Development Guide
 
