@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { getUserAgent } from '@/utils/miniThemApi';
+import { getUserAgent } from '@/utils/miniMeApi';
 import { Player } from '@lottiefiles/react-lottie-player';
 import { getChatHistory, chatWithAgent, subscribeToChatUpdates } from '@/utils/agentChatApi';
 import { getProfile } from '@/utils/profileApi';
@@ -40,7 +40,7 @@ const MessageBubble = ({ msg, isFirstInGroup }) => {
                 <Bot size={12} strokeWidth={2} className="text-[#0B0F1B]" />
               </div>
             </div>
-            <span className="text-xs font-semibold font-[Inter] text-[#C19A4A]">Mini-Them AI</span>
+              <span className="text-xs font-semibold font-[Inter] text-[#C19A4A]">Mini Me</span>
           </div>
         )}
         <div className="flex gap-2 items-start">
@@ -90,7 +90,7 @@ const TypingIndicator = () => (
           <Bot size={12} strokeWidth={2} className="text-[#0B0F1B]" />
         </div>
       </div>
-      <span className="text-xs font-semibold text-[#C19A4A]">Mini-Them AI</span>
+      <span className="text-xs font-semibold text-[#C19A4A]">Mini Me</span>
     </div>
     <div className="flex gap-2 items-start">
       <div className="relative p-[1.5px] rounded-2xl rounded-tl-sm bg-gradient-to-br from-[#C19A4A]/40 to-transparent">
@@ -141,7 +141,7 @@ function MiniThemAI() {
         if (!currentUser) { router.push('/login'); return; }
 
         const userAgent = await getUserAgent(currentUser.id);
-        if (!userAgent) { router.push('/professionals/mini-them'); return; }
+        if (!userAgent) { router.push('/professionals/mini-me'); return; }
         setAgent(userAgent);
 
         const [history, userProfile, userProofs] = await Promise.all([
@@ -248,7 +248,7 @@ function MiniThemAI() {
           {/* Back button */}
           <div className="py-3 shrink-0">
             <button
-              onClick={() => router.push('/professionals/mini-them-control')}
+              onClick={() => router.push('/professionals/mini-me-control')}
               className="inline-flex items-center text-[#C19A4A] text-sm hover:underline gap-1"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -269,7 +269,7 @@ function MiniThemAI() {
                     <Sparkles size={32} strokeWidth={1.5} className="text-[#0B0F1B]" />
                   </div>
                 </div>
-                <h1 className="text-3xl font-bold text-white mb-2">Mini-Them AI</h1>
+              <h1 className="text-3xl font-bold text-white mb-2">Mini Me</h1>
                 <p className="text-gray-400 text-sm mb-10">
                   Your AI-powered Mini Me — trained on your verified proofs
                 </p>
@@ -300,7 +300,7 @@ function MiniThemAI() {
                         style={{ width: 100, height: 100 }}
                         />
                     </div>
-                    <span className="text-m text-[#C19A4A] font-semibold">Mini-Them AI</span>
+                    <span className="text-m text-[#C19A4A] font-semibold">Mini Me</span>
                   </div>
                 </div>
 
@@ -332,7 +332,7 @@ function MiniThemAI() {
                   value={chatMessage}
                   onChange={e => setChatMessage(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Message Mini-Them AI..."
+                  placeholder="Message Mini Me..."
                   className="flex-1 bg-transparent text-sm text-white placeholder:text-gray-500 focus:outline-none"
                 />
                 <button
@@ -345,7 +345,7 @@ function MiniThemAI() {
               </div>
             </div>
             <p className="text-center text-xs text-gray-600 mt-2">
-              Mini-Them AI can make mistakes. Verify important information.
+              Mini Me can make mistakes. Verify important information.
             </p>
           </div>
         </div>

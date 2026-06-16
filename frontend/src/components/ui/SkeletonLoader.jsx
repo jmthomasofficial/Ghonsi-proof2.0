@@ -1050,7 +1050,7 @@ export default function SkeletonLoader({ type = 'page' }) {
     );
   }
 
-  if (type === 'miniThemControl') {
+  if (type === 'miniMeControl') {
     return (
       <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
         <div className="max-w-6xl mx-auto px-5 py-8">
@@ -1253,7 +1253,7 @@ export default function SkeletonLoader({ type = 'page' }) {
     );
   }
 
-  if (type === 'miniThemHandover') {
+  if (type === 'miniMeHandover') {
     return (
       <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
         <div className="max-w-2xl mx-auto px-5 py-12 animate-pulse">

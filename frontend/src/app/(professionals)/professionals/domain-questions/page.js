@@ -123,7 +123,7 @@ function DomainQuestionsProfessionals() {
           window.dispatchEvent(new Event('auth-state-changed'));
         
           // 3. Navigate to new activation page
-          router.push('/professionals/mini-them-activation');
+          router.push('/professionals/mini-me-activation');
         } catch (error) {
           console.error('Error saving domain questions:', error);
           setSubmitError(error.message || 'Failed to save your responses. Please try again.');

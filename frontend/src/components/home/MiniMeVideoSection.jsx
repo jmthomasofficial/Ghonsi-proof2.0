@@ -34,7 +34,7 @@ export default function MiniMeVideoSection() {
         <div className="p-6">
           <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 overflow-hidden">
             <button
-              onClick={() => router.push('/professionals/mini-them')}
+              onClick={() => router.push('/professionals/mini-me')}
               className="w-full bg-[#0B0F1B] text-white py-3 rounded-xl font-semibold hover:bg-[#151925] transition-colors"
             >
               Claim yours now

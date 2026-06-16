@@ -309,7 +309,7 @@ export default function HomePage() {
         {/* ── FINAL CTA ── */}
         <FinalCTASection
           primaryHref="/login"
-          secondaryHref="/professionals/mini-them"
+          secondaryHref="/professionals/mini-me"
         />
 
       </div>

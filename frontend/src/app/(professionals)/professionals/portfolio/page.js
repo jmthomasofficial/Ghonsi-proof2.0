@@ -754,7 +754,7 @@ const Portfolio = () => {
               </div>
             )}
             <button
-              onClick={() => router.push('/professionals/mini-them-control')}
+              onClick={() => router.push('/professionals/mini-me-control')}
               onMouseEnter={() => setShowBotTooltip(true)}
               onMouseLeave={() => setShowBotTooltip(false)}
               className="w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:shadow-[0_0_30px_rgba(193,154,74,0.6)] transition-all duration-300 hover:scale-110 group"

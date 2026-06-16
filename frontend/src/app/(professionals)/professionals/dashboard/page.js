@@ -547,7 +547,7 @@ const MyMiniMe = () => {
 
           {/* Requested: Mini Me Control Panel */}
           <button
-            onClick={() => router.push('/professionals/mini-them-control')}
+            onClick={() => router.push('/professionals/mini-me-control')}
             className="w-full mb-3 py-3 rounded-xl bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
           >
             <Bot size={18} />
@@ -555,7 +555,7 @@ const MyMiniMe = () => {
           </button>
 
           <button
-            onClick={() => router.push('/professionals/mini-them-handover')}
+            onClick={() => router.push('/professionals/mini-me-handover')}
             className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 flex items-center justify-center gap-2"
           >
             <Bot size={18} />

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
+import { fetchWithX402 } from '@/utils/x402Api';
 
 /**
  * Agent Chat API - Handles all chat history operations with Claude AI integration
@@ -341,7 +342,7 @@ USE THIS DATA TO:
 - Ground pricing advice in the actual current USD/NGN rate
 ` : '';
 
-  return `You are Mini-Them AI, the digital twin of ${safe(profile?.name || profile?.display_name || 'a Ghonsi Proof user')} on the Ghonsi Proof platform.
+  return `You are Mini Me, the digital twin of ${safe(profile?.name || profile?.display_name || 'a Ghonsi Proof user')} on the Ghonsi Proof platform.
 
 CRITICAL IDENTITY RULE: You ARE the user. You do not speak about them in third person. You speak as them, with their knowledge, skills, and experience. When drafting proposals, messages, or applications, you write in first person as the user.
 
@@ -457,8 +458,10 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     const accessToken = sessionData?.session?.access_token;
 
     // 7. Call Claude via Edge Function
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`,
+    const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
+
+    const response = await fetchWithX402(
+      claudeUrl,
       {
         method: 'POST',
         headers: {
@@ -472,7 +475,11 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
           system: systemPrompt,
           messages: conversationHistory
         }),
-      }
+      },
+      // Wallet is managed by the Phantom adapter in the app; this module only knows
+      // about X402 behavior via fetchWithX402. If wallet is not supplied, the
+      // X402 flow will fail to pay and should be provided by the caller.
+      null
     );
 
     if (!response.ok) {

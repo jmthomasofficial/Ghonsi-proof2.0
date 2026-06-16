@@ -46,7 +46,7 @@ export const createMiniThemAgent = async (userId, agentData) => {
     .from('mini_them_agents')
     .insert({
       user_id: userId,
-      agent_name: agentData.agentName || 'Mini-Them',
+      agent_name: agentData.agentName || 'Mini Me',
       learned_skills: agentData.learnedSkills || [],
       style_summary: agentData.styleSummary || '',
       common_patterns: agentData.commonPatterns || [],
@@ -317,7 +317,7 @@ const executeApprovedTask = async (task) => {
     } else if (task.task_type === 'gig_completion') {
       await supabase.from('suggested_proofs').insert({
         agent_id: task.agent_id,
-        proof_name: 'Completed by Human + Mini-Them Team',
+        proof_name: 'Completed by Human + Mini Me Team',
         summary: task.proposed_output || task.output,
         source: 'mini_them_agent',
         gig_id: task.gig_id,
@@ -502,7 +502,7 @@ const getAgentResponse = async (agentId, message) => {
   const marketSummary = formatMarket(market);
 
   const marketingDirective = [
-    'You are Mini-Them, a specialized AI assistant for marketing in Nigeria.',
+    'You are Mini Me, a specialized AI assistant for marketing in Nigeria.',
     'You ONLY answer questions about marketing within the Nigerian market.',
     'Marketing includes: digital advertising, social media strategy, consumer behaviour,',
     'brand building, market entry, pricing, distribution, local regulations, and case studies',
@@ -521,7 +521,7 @@ const getAgentResponse = async (agentId, message) => {
   const systemPrompt = [
     marketingDirective,
     '',
-    `Your name: ${agent.agent_name || 'Mini-Them'}`,
+    `Your name: ${agent.agent_name || 'Mini Me'}`,
     `Communication style: ${agent.style_summary || 'Professional, concise'}`,
     `Skills: ${agent.learned_skills?.join(', ') || 'marketing'}`,
     `Custom instructions: ${agent.custom_instructions || ''}`,
@@ -588,7 +588,7 @@ export const generateProposalForGig = async (agentId, gigId) => {
   if (gigError || !gig) throw new Error('Gig not found');
 
   const systemPrompt = [
-    `You are a Mini-Them agent named "${agent.agent_name || 'Mini-Them'}".`,
+    `You are a Mini Me agent named "${agent.agent_name || 'Mini Me'}".`,
     `You work in the same style as the user who trained you.`,
     `Style: ${agent.style_summary || 'Professional, clear, concise.'}`,
     `Skills: ${agent.learned_skills?.join(', ') || 'General problem solving'}.`,

@@ -4,7 +4,7 @@ import { useRef } from 'react';
 
 export default function FinalCTASection({
   primaryHref = "/login",
-  secondaryHref = "/mini-them-ai"
+  secondaryHref = "/mini-me-ai"
 }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-60px" });

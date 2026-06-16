@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, Pause, Play, MessageSquare, CheckCircle2, Clock, XCircle, Settings, ArrowLeft, Loader2, Send, ExternalLink } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { getUserAgent, getAgentTasks, approveAgentTask, rejectAgentTask, toggleAgentStatus, getAgentStats } from '@/utils/miniThemApi';
+import { getUserAgent, getAgentTasks, approveAgentTask, rejectAgentTask, toggleAgentStatus, getAgentStats } from '@/utils/miniMeApi';
 import { getChatHistory, chatWithAgent, subscribeToChatUpdates } from '@/utils/agentChatApi';
 import { Player } from '@lottiefiles/react-lottie-player';
 import { getProfile } from '@/utils/profileApi';
@@ -167,7 +167,7 @@ function MiniThemControl() {
   };
 
   if (loading) {
-    return <SkeletonLoader type="miniThemControl" />;
+    return <SkeletonLoader type="miniMeControl" />;
   }
 
   if (!agent) return null;
@@ -198,7 +198,7 @@ function MiniThemControl() {
                 />
               </div>
               <div>
-                <h1 className="text-2xl font-bold">My Mini-Them Control Panel</h1>
+                <h1 className="text-2xl font-bold">My Mini Me Control Panel</h1>
                 <p className="text-sm text-gray-400">
                   Status:{' '}
                   <span className={agent.status === 'active' ? 'text-green-400' : 'text-yellow-400'}>
@@ -313,9 +313,9 @@ function MiniThemControl() {
                 Chat with My Mini-Me
               </h2>
               <button
-                onClick={() => router.push('/professionals/mini-them-ai')}
+                onClick={() => router.push('/professionals/mini-me-ai')}
                 className="p-3 rounded-xl bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 hover:shadow-[0_0_15px_rgba(193,154,74,0.3)] transition-all group active:scale-95"
-                title="Open Mini-Them AI full page"
+                title="Open Mini Me full page"
               >
                 <ExternalLink size={20} className="group-hover:scale-110 transition-transform" />
               </button>
@@ -325,7 +325,7 @@ function MiniThemControl() {
               {chatHistory.length === 0 ? (
                 <div className="text-center py-8 text-gray-400">
                   <MessageSquare size={48} className="mx-auto mb-2 opacity-50" />
-                  <p>Start a conversation with your Mini-Them</p>
+                  <p>Start a conversation with your Mini Me</p>
                 </div>
               ) : (
                 <div className="space-y-3">

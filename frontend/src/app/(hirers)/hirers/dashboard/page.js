@@ -242,7 +242,7 @@ const DashboardHirers = () => {
               Request
             </button>
             <button
-              onClick={() => router.push('/hirers/mini-them-control')}
+              onClick={() => router.push('/hirers/mini-me-control')}
               className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2 rounded-lg transition-all"
             >
               Mini Me Control

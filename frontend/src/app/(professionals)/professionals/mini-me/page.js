@@ -18,7 +18,7 @@ import {
   saveAgentDraft,
   loadAgentDraft,
   clearAgentDraft,
-} from '@/utils/miniThemApi';
+} from '@/utils/miniMeApi';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 
 function MiniThemHandover() {
@@ -119,7 +119,7 @@ function MiniThemHandover() {
         const { getDomainQuestionsProfessionals } = await import(
           '@/utils/domainQuestionsApi'
         );
-        const { searchInsights } = await import('@/utils/miniThemApi');
+        const { searchInsights } = await import('@/utils/miniMeApi');
         const domainQuestions = await getDomainQuestionsProfessionals(user.id);
 
         if (!domainQuestions) {
@@ -247,7 +247,7 @@ function MiniThemHandover() {
 
   const handleActivate = async () => {
     if (!scanResults || !scanResults.learnedSkills || !scanResults.styleSummary) {
-      alert('Mini-Them isn\'t ready yet. Please go through the scan flow first.');
+      alert('Mini Me isn\'t ready yet. Please go through the scan flow first.');
       return;
     }
 
@@ -267,8 +267,8 @@ function MiniThemHandover() {
       await createMiniThemAgent(user.id, agentData);
       clearAgentDraft(user.id);
 
-      alert('Success! Your Human + Mini-Them Team is now live.');
-      router.push('/professionals/mini-them-control');
+      alert('Success! Your Human + Mini Me Team is now live.');
+      router.push('/professionals/mini-me-control');
     } catch (error) {
       console.error('Activation error:', error);
       alert('Failed to activate agent. Please try again.');
@@ -289,7 +289,7 @@ function MiniThemHandover() {
   };
 
   if (initialLoading) {
-    return <SkeletonLoader type="miniThemHandover" />;
+    return <SkeletonLoader type="miniMeHandover" />;
   }
 
   if (currentStep === 1) {
@@ -317,7 +317,7 @@ function MiniThemHandover() {
               </h1>
 
               <p className="text-lg text-gray-300 max-w-xl mx-auto leading-relaxed">
-                Let AI study your on-chain proofs and become your helpful Mini-Them.
+                Let AI study your on-chain proofs and become your helpful Mini Me.
                 It will work in your exact style while you focus on bigger things.
               </p>
             </div>
@@ -626,8 +626,8 @@ function MiniThemHandover() {
             <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-green-400 to-green-600 mb-4">
               <CheckCircle2 size={40} className="text-white" />
             </div>
-            <h1 className="text-3xl font-bold mb-2">Activate Your Mini-Them</h1>
-            <p className="text-gray-400">Your Mini-Them is ready! It now knows your style from all your proofs.</p>
+            <h1 className="text-3xl font-bold mb-2">Activate Your Mini Me</h1>
+            <p className="text-gray-400">Your Mini Me is ready! It now knows your style from all your proofs.</p>
           </div>
 
           <div className="bg-[#111625] rounded-2xl p-6 border border-[#C19A4A]/20 mb-6">
@@ -636,7 +636,7 @@ function MiniThemHandover() {
             <div className="space-y-4">
               <div className="flex items-center justify-between p-4 bg-[#0B0F1B] rounded-xl">
                 <div className="flex-1">
-                  <p className="font-medium text-white mb-1">Allow Mini-Them to apply to jobs automatically</p>
+                  <p className="font-medium text-white mb-1">Allow Mini Me to apply to jobs automatically</p>
                   <p className="text-sm text-gray-400">Agent will apply to relevant jobs using your style</p>
                 </div>
                 <button
@@ -722,7 +722,7 @@ function MiniThemHandover() {
               ) : (
                 <>
                   <CheckCircle2 size={24} />
-                  Activate Mini-Them Now
+                  Activate Mini Me Now
                 </>
               )}
             </button>

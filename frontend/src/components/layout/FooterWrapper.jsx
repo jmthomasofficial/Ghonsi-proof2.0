@@ -6,8 +6,8 @@ export default function FooterWrapper() {
   const pathname = usePathname();
   const hideFooter = 
   pathname === '/professionals/portfolio' || 
-  pathname === '/professionals/mini-them' ||
-  pathname === '/professionals/mini-them-ai';
+  pathname === '/professionals/mini-me' ||
+  pathname === '/professionals/mini-me-ai';
   if (hideFooter) return null;
   return <Footer />;
 }

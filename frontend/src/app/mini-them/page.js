@@ -1,4 +1,4 @@
 'use client';
 
-export { default } from '../(professionals)/professionals/mini-them/page';
+export { default } from '../(professionals)/professionals/mini-me/page';
 
