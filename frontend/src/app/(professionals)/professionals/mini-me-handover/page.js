@@ -1,4 +1,9 @@
 'use client';
 
-// Full Mini Me handover wizard (professionals route)
-export { default } from '@/app/mini-me-handover/page';
+export default function MiniMeHandoverProfessionalsPage() {
+  return (
+    <div style={{ padding: 24 }}>
+      Mini Me handover wizard (professionals) is currently unavailable due to a missing page import.
+    </div>
+  );
+}
