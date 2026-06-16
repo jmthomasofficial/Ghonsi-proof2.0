@@ -129,9 +129,10 @@ export default function Navbar() {
             <>
               <Link href="/hirers/search" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Explore Proof</Link>
               <Link href="/hirers/dashboard" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Dashboard</Link>
+              <Link href="/hirers/post-job" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Post Job</Link>
             </>
           )}
-          <Link href="/professionals/job-marketplace" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Jobs</Link>
+          <Link href="/job-marketplace" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Jobs</Link>
           <Link href="/contact" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">Contact</Link>
           <Link href="/faq" className="text-white text-[15px] font-medium hover:text-[#C19A4A] transition-colors">FAQ</Link>
         </nav>
@@ -199,8 +200,9 @@ export default function Navbar() {
                 ...(isLoggedIn && userType === 'hirer' ? [
                   { href: '/hirers/search', label: 'Explore Proof' },
                   { href: '/hirers/dashboard', label: 'Dashboard' },
+                  { href: '/hirers/post-job', label: 'Post Job' },
                 ] : []),
-                { href: '/professionals/job-marketplace', label: 'Jobs' },
+                { href: '/job-marketplace', label: 'Jobs' },
                 { href: '/contact', label: 'Contact' },
                 { href: '/faq', label: 'FAQ' },
               ].map(({ href, label }) => (

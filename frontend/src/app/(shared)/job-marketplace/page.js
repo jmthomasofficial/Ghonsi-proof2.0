@@ -20,14 +20,14 @@ const JobMarketplace = () => {
         <div className="text-center mb-8 sm:mb-12">
           <div className="inline-flex items-center gap-2 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 mb-3 sm:mb-4">
             <Briefcase className="text-[#C19A4A]" size={16} />
-            <span className="text-[#C19A4A] text-xs sm:text-sm font-medium">Web3 Job Marketplace</span>
+            <span className="text-[#C19A4A] text-xs sm:text-sm font-medium">Job Marketplace</span>
           </div>
           
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4 px-4">
-            Find Your Next Web3 Opportunity
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4 px-4 font-[Inter]">
+            Find Your Next Marketing Opportunity
           </h1>
           <p className="text-gray-400 text-base sm:text-lg max-w-2xl mx-auto px-4">
-            Connect with verified Web3 companies and professionals. Post jobs, discover talent, and manage applications with AI-powered matching.
+            Connect with verified companies and marketers. Post jobs, discover talent, and build teams that can 10x your marketing efforts.
           </p>
         </div>
 
@@ -45,28 +45,6 @@ const JobMarketplace = () => {
               <p className="text-gray-400 text-xs sm:text-sm">{stat.label}</p>
             </div>
           ))}
-        </div>
-
-        {/* Features Banner */}
-        <div className="bg-gradient-to-r from-[#C19A4A]/10 to-transparent border border-[#C19A4A]/20 rounded-lg sm:rounded-xl p-4 sm:p-6 mb-8 sm:mb-12">
-          <div className="flex flex-wrap gap-3 sm:gap-6 items-center justify-center text-xs sm:text-sm">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="text-xl sm:text-2xl">🤖</span>
-              <span className="text-gray-300">AI-Powered Matching</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="text-xl sm:text-2xl">✅</span>
-              <span className="text-gray-300">Verified Profiles</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="text-xl sm:text-2xl">⚡</span>
-              <span className="text-gray-300">Instant Applications</span>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="text-xl sm:text-2xl">🔒</span>
-              <span className="text-gray-300">Blockchain Verified</span>
-            </div>
-          </div>
         </div>
 
         {/* Job Board Component */}

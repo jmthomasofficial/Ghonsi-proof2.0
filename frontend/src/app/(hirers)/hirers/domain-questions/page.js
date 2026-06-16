@@ -109,6 +109,8 @@ function DomainQuestions() {
 
         // 2. Save domain questions
         await saveDomainQuestions(user.id, {
+          companyName: formData.companyName,
+          name: formData.name,
           platformUsage: formData.platformUsage,
           marketingTypes: formData.marketingTypes,
           hiringFor: formData.hiringFor,

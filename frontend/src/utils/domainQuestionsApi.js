@@ -8,21 +8,18 @@ import { supabase } from '@/lib/supabaseClient';
  * Save domain questions responses for hirers
  */
 export const saveDomainQuestions = async (userId, responses) => {
+  // Use the database function to bypass RLS
   const { data, error } = await supabase
-    .from('domain_questions_hirers')
-    .upsert(
-      {
-        user_id: userId,
-        platform_usage: responses.platformUsage,
-        marketing_types: responses.marketingTypes,
-        other_marketing_type: responses.otherMarketingType || null,
-        hiring_for: responses.hiringFor,
-        evaluation_criteria: responses.evaluationCriteria,
-      },
-      { onConflict: 'user_id', ignoreDuplicates: false }
-    )
-    .select()
-    .single();
+    .rpc('save_hirer_domain_questions', {
+      p_user_id: userId,
+      p_company_name: responses.companyName || null,
+      p_name: responses.name || null,
+      p_platform_usage: responses.platformUsage,
+      p_marketing_types: responses.marketingTypes,
+      p_other_marketing_type: responses.otherMarketingType || null,
+      p_hiring_for: responses.hiringFor,
+      p_evaluation_criteria: responses.evaluationCriteria
+    });
 
   if (error) throw error;
   return data;
