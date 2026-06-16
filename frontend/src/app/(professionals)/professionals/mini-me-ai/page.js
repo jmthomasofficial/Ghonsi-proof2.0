@@ -198,6 +198,15 @@ function MiniThemAI() {
       await chatWithAgent(agent.id, text, { profile, proofs, agent, domainQuestions }, wallet);
     } catch (error) {
       console.error('Send message error:', error);
+
+      // If backend requires payment (x402), do not show a generic blocking alert.
+      // fetchWithX402() already triggers the wallet flow + retries; alerting here can hurt UX.
+      const status = error?.response?.status ?? error?.status;
+      if (status === 402) {
+        // keep it quiet; user will handle wallet popup / completion
+        return;
+      }
+
       alert('Failed to send message. Please try again.');
     } finally {
       setSendingMessage(false);

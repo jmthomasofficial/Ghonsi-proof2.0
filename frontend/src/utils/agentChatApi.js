@@ -457,6 +457,25 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     const { data: { session } } = await supabase.auth.getSession();
     const jwt = session?.access_token;
 
+    // Guard: avoid sending malformed/undefined JWTs
+    if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
+      const preview = typeof jwt === 'string' ? jwt : null;
+      console.error('[mini-me] Invalid JWT before Claude call:', {
+        jwtPresent: !!jwt,
+        jwtType: typeof jwt,
+        jwtParts: typeof jwt === 'string' ? jwt.split('.').length : null,
+        jwtPreviewStart: preview ? preview.slice(0, 6) : null,
+        jwtPreviewEnd: preview ? preview.slice(-6) : null,
+      });
+      throw new Error('Supabase session JWT is missing or invalid (cannot call claude-chat).');
+    } else {
+      console.log('[mini-me] JWT ok (debug):', {
+        jwtParts: jwt.split('.').length,
+        jwtPreviewStart: jwt.slice(0, 6),
+        jwtPreviewEnd: jwt.slice(-6),
+      });
+    }
+
     // 7. Call Claude via Edge Function
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
@@ -511,6 +530,17 @@ export const chatWithAgent = async (userId, message, userContext = null, wallet 
     return response;
   } catch (error) {
     console.error('Error in chat flow:', error);
+
+    // If this is a payment-required situation, do NOT overwrite UX with a generic error.
+    // fetchWithX402 already performs the wallet popup transaction + retry on HTTP 402.
+    const status = error?.response?.status ?? error?.status;
+    if (status === 402) {
+      // Optional: persist a short marker message without blocking the x402 flow retry.
+      const errorMsg = 'Payment required to continue. Please complete the wallet prompt.';
+      await saveAgentMessage(userId, errorMsg, null, { error: true, paymentRequired: true });
+      throw error;
+    }
+
     const errorMsg = 'Sorry, I encountered an error. Please try again.';
     await saveAgentMessage(userId, errorMsg, null, { error: true });
     throw error;
