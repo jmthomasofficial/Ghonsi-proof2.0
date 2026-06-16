@@ -8,7 +8,7 @@ export default function MiniMeActivationProfessionalsRedirect() {
 
   useEffect(() => {
     // Replace legacy route with the correct handover step.
-    router.replace('/mini-them-handover');
+    router.replace('/professionals/mini-them-activation');
   }, [router]);
 
   return null;

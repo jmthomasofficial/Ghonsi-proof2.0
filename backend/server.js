@@ -5,7 +5,8 @@ const { createClient } = require('@supabase/supabase-js');
 const { Connection, PublicKey, Keypair } = require('@solana/web3.js');
 const anchor = require('@coral-xyz/anchor');
 const { sendEmail } = require('./brevoEmail');
-const { solanaPaymentMiddleware, createSolanaPaymentMiddleware } = require('./src/middleware/solanaPaymentMiddleware');
+const { createSolanaPaymentMiddleware, solanaPaymentMiddleware } = require('./src/middleware/solanaPaymentMiddleware');
+const { x402Middleware } = require('./src/middleware/x402Middleware');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./src/config/swagger');
 const app = express();
@@ -1097,7 +1098,7 @@ app.patch('/api/messages/:messageId/respond', async (req, res) => {
  *       404:
  *         description: Gig not found
  */
-app.get('/api/gigs/premium/:id', solanaPaymentMiddleware, async (req, res) => {
+app.get('/api/gigs/premium/:id', x402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1143,7 +1144,7 @@ app.get('/api/gigs/premium/:id', solanaPaymentMiddleware, async (req, res) => {
  *       Access detailed profile analytics and metrics.
  *       Requires 0.001 USDC payment on Base.
  */
-app.get('/api/profiles/premium/:id', solanaPaymentMiddleware, async (req, res) => {
+app.get('/api/profiles/premium/:id', x402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1195,10 +1196,7 @@ app.get('/api/profiles/premium/:id', solanaPaymentMiddleware, async (req, res) =
  *       Access revenue analytics and reporting.
  *       Requires 0.005 USDC payment on Base.
  */
-app.get('/api/reports/revenue', createSolanaPaymentMiddleware({
-  amount: '5000',
-  description: 'Revenue reports access',
-}), async (req, res) => {
+app.get('/api/reports/revenue', x402Middleware({ cost: 1 }), async (req, res) => {
   try {
     if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const { data, error } = await supabase
@@ -1208,9 +1206,8 @@ app.get('/api/reports/revenue', createSolanaPaymentMiddleware({
 
       if (error) throw error;
 
-      // Calculate revenue metrics
       const totalProofs = data.length;
-      const revenue = totalProofs * 0.001; // 0.001 USDC per proof
+      const revenue = totalProofs * 0.001;
 
       return res.json({
         success: true,
@@ -1220,7 +1217,7 @@ app.get('/api/reports/revenue', createSolanaPaymentMiddleware({
           currency: 'USDC',
           period: 'all-time',
         },
-        payment: req.solanaPayment,
+        payment: req.x402,
       });
     }
 
@@ -1230,6 +1227,9 @@ app.get('/api/reports/revenue', createSolanaPaymentMiddleware({
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+
+
 
 /**
  * @swagger
@@ -1241,12 +1241,10 @@ app.get('/api/reports/revenue', createSolanaPaymentMiddleware({
  *       Access advanced AI-powered features via OpenAI GPT-4.
  *       Requires 0.002 USDC payment on Base.
  */
-app.post('/api/ai/premium', createSolanaPaymentMiddleware({
-  amount: '2000',
-  description: 'Premium AI features',
-}), async (req, res) => {
+app.post('/api/ai/premium', x402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { prompt, context } = req.body;
+
 
     if (!prompt) {
       return res.status(400).json({ success: false, error: 'Prompt is required' });
@@ -1316,12 +1314,10 @@ app.post('/api/ai/premium', createSolanaPaymentMiddleware({
  *       Access advanced document extraction with higher limits via Extraction API.
  *       Requires 0.01 USDC payment on Base.
  */
-app.post('/api/extraction/premium', createSolanaPaymentMiddleware({
-  amount: '10000',
-  description: 'Premium document extraction (higher limits)',
-}), async (req, res) => {
+app.post('/api/extraction/premium', x402Middleware({ cost: 5 }), async (req, res) => {
   try {
     const { documentUrl, extractionType } = req.body;
+
 
     if (!documentUrl) {
       return res.status(400).json({ success: false, error: 'documentUrl is required' });

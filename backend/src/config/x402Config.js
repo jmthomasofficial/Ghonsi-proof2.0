@@ -14,12 +14,13 @@ const x402Config = {
     amount: process.env.X402_DEFAULT_AMOUNT || '1000',
 
     // Network identifier (CAIP-2 style for x402 v2)
-    // "base" for mainnet, "base-sepolia" for testnet
-    network: process.env.X402_NETWORK || 'base',
+    // Switched from Base → Solana
+    network: process.env.X402_NETWORK || 'solana',
 
+    // Solana USDC mint address (or wrap it in env)
+    // Preferred env var per migration spec.
+    asset: process.env.X402_SOLANA_USDC || process.env.X402_ASSET || 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
 
-    // USDC contract address on Base
-    asset: process.env.X402_ASSET || '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
 
     // Public x402 facilitator URL (Coinbase-hosted)
     facilitatorUrl: process.env.X402_FACILITATOR_URL || 'https://x402.org/facilitator',

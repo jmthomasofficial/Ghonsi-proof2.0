@@ -118,8 +118,8 @@ function DomainQuestions() {
         
         window.dispatchEvent(new Event('auth-state-changed'));
         
-        // 3. Navigate to new activation page
-        router.push('/hirers/mini-them-activation');
+        // 3. After domain questions, skip AI handover and go directly to hirer search/explore
+        router.push('/hirers/search');
       } catch (error) {
         console.error('Error saving domain questions:', error);
         setSubmitError(error.message || 'Failed to save your responses. Please try again.');

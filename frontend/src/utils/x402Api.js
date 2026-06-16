@@ -1,30 +1,43 @@
+/* eslint-disable no-console */
 // ─────────────────────────────────────────────────────────────────────────────
-// x402 Frontend Client
+// Solana x402 Frontend Client (Payment Required → Phantom tx → Retry)
+// ─────────────────────────────────────────────────────────────────────────────
 //
-// Client-side utilities for x402 payment-gated API requests.
-// Handles payment flow, header construction, and automatic retry.
+// Backend returns HTTP 402 with an x402 payload containing:
+///  - accepts[0].payTo
+///  - accepts[0].maxAmountRequired
+///  - accepts[0].asset (USDC mint)
+///
+// This client will:
+/// 1) Detect 402
+/// 2) Send the required USDC from the connected Phantom wallet to payTo
+/// 3) Retry the original request with X-PAYMENT = <solanaTxSignature>
+//
+// NOTE: This implementation assumes USDC is transferred as an SPL-token transfer.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const X402_CONFIG = {
-    facilitatorUrl: process.env.NEXT_PUBLIC_X402_FACILITATOR_URL || 'https://x402.org/facilitator',
-    network: process.env.NEXT_PUBLIC_X402_NETWORK || 'base',
-    asset: process.env.NEXT_PUBLIC_X402_ASSET || '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-};
+import {
+    Connection,
+    PublicKey,
+    Transaction,
+    TransactionInstruction,
+    SystemProgram,
+} from '@solana/web3.js';
 
+import {
+    getAssociatedTokenAddress,
+    createAssociatedTokenAccountInstruction,
+    createTransferInstruction,
+} from '@solana/spl-token';
 
-// ── Check if response is a 402 payment required ─────────────────────────────────
+import bs58 from 'bs58';
 
 export function isPaymentRequired(error) {
-    return error?.response?.status === 402;
+    return error?.response?.status === 402 || error?.status === 402;
 }
 
-// ── Parse 402 response to extract payment requirements ───────────────────────────────
-
 export function parsePaymentRequirements(responseData) {
-    if (!responseData?.accepts || !responseData.accepts[0]) {
-        return null;
-    }
-
+    if (!responseData?.accepts || !responseData.accepts[0]) return null;
     const accept = responseData.accepts[0];
     return {
         version: responseData.x402Version,
@@ -32,7 +45,7 @@ export function parsePaymentRequirements(responseData) {
         network: accept.network,
         payTo: accept.payTo,
         maxAmountRequired: accept.maxAmountRequired,
-        asset: accept.asset,
+        asset: accept.asset, // USDC mint
         resource: accept.resource,
         description: accept.description,
         facilitatorUrl: responseData.facilitatorUrl,
@@ -40,58 +53,68 @@ export function parsePaymentRequirements(responseData) {
     };
 }
 
-// ── Initiate payment with facilitator ─────────────────────────────────────────
+function toBigIntAmount(amountSmallestUnit) {
+    // backend sends strings like "1000"
+    const s = String(amountSmallestUnit);
+    return BigInt(s);
+}
 
-export async function initiatePayment(paymentRequirements, wallet) {
-    try {
-        const response = await fetch(`${paymentRequirements.facilitatorUrl}/pay`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                scheme: paymentRequirements.scheme,
-                network: paymentRequirements.network,
-                payTo: paymentRequirements.payTo,
-                maxAmountRequired: paymentRequirements.maxAmountRequired,
-                asset: paymentRequirements.asset,
-                resource: paymentRequirements.resource,
-            }),
-        });
-
-        if (!response.ok) {
-            throw new Error(`Facilitator error: ${response.status}`);
-        }
-
-        const paymentData = await response.json();
-        
-        // Sign the payment with user's wallet
-        if (wallet) {
-            const message = paymentData.signingMessage || JSON.stringify(paymentData);
-            const signature = await wallet.signMessage(message);
-            paymentData.signature = signature;
-        }
-
-        return paymentData;
-    } catch (error) {
-        console.error('[x402] Payment initiation failed:', error);
-        throw error;
+async function ensureAtaIx(connection, payerPk, mintPk, ownerPk) {
+    const ata = await getAssociatedTokenAddress(mintPk, ownerPk, false);
+    const info = await connection.getAccountInfo(ata);
+    if (!info) {
+        return createAssociatedTokenAccountInstruction(payerPk, ata, ownerPk, mintPk);
     }
+    return null;
 }
 
-// ── Build payment header value ─────────────────────────────────────────────────
+async function sendUsdcTransaction({
+    wallet,
+    rpcUrl,
+    payTo,
+    usdcMint,
+    amountSmallestUnit,
+}) {
+    if (!wallet?.publicKey || !wallet?.sendTransaction) {
+        throw new Error('Wallet not connected');
+    }
 
-export function buildPaymentHeader(paymentData) {
-    if (!paymentData) return null;
-    
-    return JSON.stringify({
-        signature: paymentData.signature,
-        payment: paymentData.payment,
-        facilitatorData: paymentData.facilitatorData,
-    });
+    const connection = new Connection(rpcUrl, 'confirmed');
+    const payerPk = wallet.publicKey;
+
+    const payToPk = new PublicKey(payTo);
+    const mintPk = new PublicKey(usdcMint);
+
+    // ATA owner for receiver = payTo account owner (receive USDC into their wallet ATA)
+    const senderAta = await getAssociatedTokenAddress(mintPk, payerPk, false);
+    const receiverAta = await getAssociatedTokenAddress(mintPk, payToPk, false);
+
+    // Ensure sender ATA exists (if it doesn't, Phantom will fail transfer)
+    // We only auto-create receiver ATA.
+    const receiverAtaInfo = await connection.getAccountInfo(receiverAta);
+    const receiverAtaCreationIx = receiverAtaInfo
+        ? null
+        : createAssociatedTokenAccountInstruction(payerPk, receiverAta, payToPk, mintPk);
+
+    const transferIx = createTransferInstruction(
+        senderAta,
+        receiverAta,
+        payerPk,
+        toBigIntAmount(amountSmallestUnit)
+    );
+
+    const tx = new Transaction();
+    tx.add(...(receiverAtaCreationIx ? [receiverAtaCreationIx] : []));
+    tx.add(transferIx);
+
+    // sendTransaction expects a populated tx; it will sign with Phantom.
+    const sig = await wallet.sendTransaction(tx, connection);
+
+    // Optional: wait for confirmation so backend can verify.
+    await connection.confirmTransaction(sig, 'confirmed');
+
+    return sig;
 }
-
-// ── Make x402-enabled API request with automatic payment handling ──────────────
 
 export async function fetchWithX402(url, options = {}, wallet = null) {
     const config = {
@@ -102,55 +125,56 @@ export async function fetchWithX402(url, options = {}, wallet = null) {
         ...options,
     };
 
-    // First attempt without payment
     let response = await fetch(url, config);
 
-    // If 402, handle payment flow
     if (response.status === 402) {
-        const paymentRequirements = parsePaymentRequirements(await response.json());
-        
+        const payload = await response.json();
+        const paymentRequirements = parsePaymentRequirements(payload);
+
         if (!paymentRequirements) {
             throw new Error('Invalid 402 response - no payment requirements found');
         }
 
-        // Initiate and complete payment
-        const paymentData = await initiatePayment(paymentRequirements, wallet);
-        
-        if (!paymentData) {
-            throw new Error('Payment failed - no payment data returned');
-        }
+        const rpcUrl =
+            process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
+            'https://api.devnet.solana.com';
 
-        // Retry with payment header
-        const paymentHeader = buildPaymentHeader(paymentData);
-        config.headers['X-PAYMENT'] = paymentHeader;
-        
+        const payTo = paymentRequirements.payTo;
+        const usdcMint = paymentRequirements.asset;
+        const amountSmallestUnit = paymentRequirements.maxAmountRequired;
+
+        const solanaTxSignature = await sendUsdcTransaction({
+            wallet,
+            rpcUrl,
+            payTo,
+            usdcMint,
+            amountSmallestUnit,
+        });
+
+        // Retry with signature only (backend expects X-PAYMENT = signature)
+        config.headers['X-PAYMENT'] = solanaTxSignature;
+
         response = await fetch(url, config);
     }
 
     return response;
 }
 
-// ── Class-based API client for cleaner usage ────────────────────────────────────────
-
 export class X402Client {
     constructor(baseUrl, wallet = null) {
         this.baseUrl = baseUrl;
         this.wallet = wallet;
     }
-
     setWallet(wallet) {
         this.wallet = wallet;
     }
-
     async request(endpoint, options = {}) {
         const url = `${this.baseUrl}${endpoint}`;
         return fetchWithX402(url, options, this.wallet);
     }
-
     async get(endpoint, options = {}) {
         return this.request(endpoint, { ...options, method: 'GET' });
     }
-
     async post(endpoint, data, options = {}) {
         return this.request(endpoint, {
             ...options,
@@ -160,40 +184,19 @@ export class X402Client {
     }
 }
 
-// ── Hook for React components ───────────────────────────────────────────────────
-
-export function useX402Client(baseUrl) {
-    return new X402Client(baseUrl);
+export function useX402Client(baseUrl, wallet = null) {
+    return new X402Client(baseUrl, wallet);
 }
-
-// ── Format amount for display ──────────────────────────────────────────────────
 
 export function formatUSDCAmount(amountInSmallestUnit) {
     const amount = parseFloat(amountInSmallestUnit) / Math.pow(10, 6);
     return amount.toFixed(amount % 1 === 0 ? 0 : 6);
 }
 
-// ── Constants ────────────────────────────────────────────────────────────────────
-
-export const X402_SCHEMES = {
-    EXACT: 'exact',
-    MINIMUM: 'minimum',
-};
-
-export const ERROR_CODES = {
-    PAYMENT_REQUIRED: 'PAYMENT_REQUIRED',
-    PAYMENT_FAILED: 'PAYMENT_FAILED',
-    FACILITATOR_ERROR: 'FACILITATOR_ERROR',
-};
-
 export default {
     X402Client,
     fetchWithX402,
     isPaymentRequired,
     parsePaymentRequirements,
-    initiatePayment,
-    buildPaymentHeader,
     formatUSDCAmount,
-    SCHEMES: X402_SCHEMES,
-    ERROR_CODES,
 };
