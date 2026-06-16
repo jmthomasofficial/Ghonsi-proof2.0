@@ -44,11 +44,10 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
-        // UPDATED: Route straight to domain questions
         if (!domainHirerRow) {
           router.push('/hirers/domain-questions');
         } else {
-          router.push('/hirers/dashboard');
+          router.push('/hirers/search');
         }
         return;
       }
@@ -60,7 +59,6 @@ function LoginInner() {
           .eq('user_id', userId)
           .maybeSingle();
 
-        // UPDATED: Route straight to domain questions
         if (!domainTalentRow) {
           router.push('/professionals/domain-questions');
         } else {
