@@ -6,7 +6,7 @@ const { Connection, PublicKey, Keypair } = require('@solana/web3.js');
 const anchor = require('@coral-xyz/anchor');
 const { sendEmail } = require('./brevoEmail');
 const { createSolanaPaymentMiddleware, solanaPaymentMiddleware } = require('./src/middleware/solanaPaymentMiddleware');
-const { x402Middleware } = require('./src/middleware/x402Middleware');
+const { x402Middleware, createX402Middleware } = require('./src/middleware/x402Middleware');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./src/config/swagger');
 const app = express();
@@ -1098,7 +1098,7 @@ app.patch('/api/messages/:messageId/respond', async (req, res) => {
  *       404:
  *         description: Gig not found
  */
-app.get('/api/gigs/premium/:id', x402Middleware({ cost: 1 }), async (req, res) => {
+app.get('/api/gigs/premium/:id', createX402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1144,7 +1144,7 @@ app.get('/api/gigs/premium/:id', x402Middleware({ cost: 1 }), async (req, res) =
  *       Access detailed profile analytics and metrics.
  *       Requires 0.001 USDC payment on Base.
  */
-app.get('/api/profiles/premium/:id', x402Middleware({ cost: 1 }), async (req, res) => {
+app.get('/api/profiles/premium/:id', createX402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1196,7 +1196,7 @@ app.get('/api/profiles/premium/:id', x402Middleware({ cost: 1 }), async (req, re
  *       Access revenue analytics and reporting.
  *       Requires 0.005 USDC payment on Base.
  */
-app.get('/api/reports/revenue', x402Middleware({ cost: 1 }), async (req, res) => {
+app.get('/api/reports/revenue', createX402Middleware({ cost: 1 }), async (req, res) => {
   try {
     if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const { data, error } = await supabase
@@ -1241,7 +1241,7 @@ app.get('/api/reports/revenue', x402Middleware({ cost: 1 }), async (req, res) =>
  *       Access advanced AI-powered features via OpenAI GPT-4.
  *       Requires 0.002 USDC payment on Base.
  */
-app.post('/api/ai/premium', x402Middleware({ cost: 1 }), async (req, res) => {
+app.post('/api/ai/premium', createX402Middleware({ cost: 1 }), async (req, res) => {
   try {
     const { prompt, context } = req.body;
 
@@ -1314,7 +1314,7 @@ app.post('/api/ai/premium', x402Middleware({ cost: 1 }), async (req, res) => {
  *       Access advanced document extraction with higher limits via Extraction API.
  *       Requires 0.01 USDC payment on Base.
  */
-app.post('/api/extraction/premium', x402Middleware({ cost: 5 }), async (req, res) => {
+app.post('/api/extraction/premium', createX402Middleware({ cost: 5 }), async (req, res) => {
   try {
     const { documentUrl, extractionType } = req.body;
 
