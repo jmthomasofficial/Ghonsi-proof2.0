@@ -404,7 +404,7 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null) => {
+export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null, token = null) => {
   try {
     // 1. Get recent conversation context
     const recentMessages = await getRecentContext(userId, contextWindow);
@@ -453,9 +453,8 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         )
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
 
-    // 6. Get auth token (must match Edge Function expectations)
-    const { data: { session } } = await supabase.auth.getSession();
-    const jwt = session?.access_token;
+    // 6. Use the passed-down token directly from the React page
+    const jwt = token;
 
     // Guard: avoid sending malformed/undefined JWTs
     if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
@@ -523,10 +522,10 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
   }
 };
 
-export const chatWithAgent = async (userId, message, userContext = null, wallet = null) => {
+export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null) => {
   try {
     await saveUserMessage(userId, message);
-    const response = await getClaudeResponse(userId, message, 10, userContext, wallet);
+    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
     return response;
   } catch (error) {
     console.error('Error in chat flow:', error);
