@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User } from 'lucide-react';
+import { useWallet } from '@solana/wallet-adapter-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getUserAgent } from '@/utils/miniMeApi';
 import { Player } from '@lottiefiles/react-lottie-player';
@@ -118,6 +119,7 @@ const SUGGESTIONS = [
 // ─── Main Component ───────────────────────────────────────────────────────────
 function MiniThemAI() {
   const router = useRouter();
+  const { wallet } = useWallet();
   const [agent, setAgent]                     = useState(null);
   const [chatHistory, setChatHistory]         = useState([]);
   const [chatMessage, setChatMessage]         = useState('');
@@ -193,7 +195,7 @@ function MiniThemAI() {
     setChatMessage('');
     setSendingMessage(true);
     try {
-      await chatWithAgent(agent.id, text, { profile, proofs, agent, domainQuestions });
+      await chatWithAgent(agent.id, text, { profile, proofs, agent, domainQuestions }, wallet);
     } catch (error) {
       console.error('Send message error:', error);
       alert('Failed to send message. Please try again.');

@@ -404,7 +404,7 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null) => {
+export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null) => {
   try {
     // 1. Get recent conversation context
     const recentMessages = await getRecentContext(userId, contextWindow);
@@ -476,10 +476,8 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
           messages: conversationHistory
         }),
       },
-      // Wallet is managed by the Phantom adapter in the app; this module only knows
-      // about X402 behavior via fetchWithX402. If wallet is not supplied, the
-      // X402 flow will fail to pay and should be provided by the caller.
-      null
+      // Provide Phantom wallet so fetchWithX402 can open the wallet popup on HTTP 402.
+      wallet
     );
 
     if (!response.ok) {
@@ -506,10 +504,10 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
   }
 };
 
-export const chatWithAgent = async (userId, message, userContext = null) => {
+export const chatWithAgent = async (userId, message, userContext = null, wallet = null) => {
   try {
     await saveUserMessage(userId, message);
-    const response = await getClaudeResponse(userId, message, 10, userContext);
+    const response = await getClaudeResponse(userId, message, 10, userContext, wallet);
     return response;
   } catch (error) {
     console.error('Error in chat flow:', error);
