@@ -148,6 +148,156 @@ app.post('/api/send-otp', async (req, res) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/admin/bulk-email
+//
+// Sends a bulk email to a list of recipients via Brevo (same provider as OTP).
+// Supports {{name}} placeholder personalization by looking up each recipient's
+// display_name from the profiles table.
+//
+// Paste this block into backend/server.js — right after your existing
+// POST /api/send-otp route (around line 130, before the "Shared helpers" section).
+//
+// Uses the existing `sendEmail` import already at the top of server.js:
+//   const { sendEmail } = require('./brevoEmail');
+// And the existing `supabase` client already defined in server.js.
+// No new imports needed — both are already present in your file.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /api/admin/bulk-email:
+ *   post:
+ *     tags: [Admin]
+ *     summary: Send a bulk email to multiple recipients via Brevo
+ *     description: |
+ *       Loops through the provided email list and sends each one individually via Brevo.
+ *       Supports {{name}} placeholder in the body — replaced with each user's display name
+ *       if found in the profiles table, otherwise falls back to "there".
+ *       Admin-only — should be protected by the admin password check on the frontend.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [emails, subject, body]
+ *             properties:
+ *               emails:
+ *                 type: array
+ *                 items: { type: string, format: email }
+ *                 description: List of recipient email addresses
+ *               subject: { type: string }
+ *               body: { type: string, description: 'Plain text or HTML. Supports {{name}} placeholder.' }
+ *     responses:
+ *       200:
+ *         description: Bulk email send results
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 message: { type: string }
+ *                 sent: { type: integer }
+ *                 failed: { type: integer }
+ *                 errors: { type: array, items: { type: object } }
+ *       400:
+ *         description: Missing required fields
+ *       500:
+ *         description: Server error
+ */
+app.post('/api/admin/bulk-email', async (req, res) => {
+  try {
+    const { emails, subject, body } = req.body;
+
+    if (!emails || !Array.isArray(emails) || emails.length === 0) {
+      return res.status(400).json({ error: 'emails array is required' });
+    }
+    if (!subject || !body) {
+      return res.status(400).json({ error: 'subject and body are required' });
+    }
+    if (!process.env.BREVO_API_KEY) {
+      console.error('[bulk-email] BREVO_API_KEY not configured');
+      return res.status(500).json({ error: 'Email service not configured' });
+    }
+
+    console.log(`[bulk-email] Starting send to ${emails.length} recipients`);
+
+    // Look up display names for {{name}} personalization
+    let nameMap = {};
+    try {
+      const { data: profilesData } = await supabase
+        .from('profiles')
+        .select('email, display_name')
+        .in('email', emails);
+
+      if (profilesData) {
+        nameMap = profilesData.reduce((acc, p) => {
+          if (p.email) acc[p.email] = p.display_name || 'there';
+          return acc;
+        }, {});
+      }
+    } catch (err) {
+      console.warn('[bulk-email] Could not fetch display names, using fallback:', err.message);
+    }
+
+    let sentCount = 0;
+    const errors = [];
+
+    // Send sequentially with a small delay to avoid Brevo rate limits
+    for (const email of emails) {
+      try {
+        const recipientName = nameMap[email] || 'there';
+        const personalizedBody = body.replace(/\{\{name\}\}/g, recipientName);
+
+        // Convert plain text line breaks to HTML <br> for readability
+        const htmlBody = personalizedBody.replace(/\n/g, '<br>');
+
+        await sendEmail({
+          to: email,
+          subject: subject,
+          htmlContent: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #0B0F1B; border-radius: 12px; border-left: 4px solid #C19A4A;">
+              <div style="color: #ffffff; font-size: 14px; line-height: 1.6;">
+                ${htmlBody}
+              </div>
+              <hr style="border: none; border-top: 1px solid #C19A4A33; margin: 24px 0;" />
+              <p style="color: #666666; font-size: 11px; text-align: center;">
+                Sent by Ghonsi Proof · You're receiving this because you have an account on our platform.
+              </p>
+            </div>
+          `,
+        });
+
+        sentCount++;
+        console.log(`[bulk-email] ✓ Sent to ${email}`);
+
+        // Small delay between sends to stay within Brevo rate limits
+        await new Promise(r => setTimeout(r, 150));
+
+      } catch (err) {
+        console.error(`[bulk-email] ✗ Failed for ${email}:`, err.message);
+        errors.push({ email, error: err.message });
+      }
+    }
+
+    console.log(`[bulk-email] Done. ${sentCount} sent, ${errors.length} failed.`);
+
+    res.json({
+      success: true,
+      message: `Successfully sent ${sentCount} of ${emails.length} emails`,
+      sent: sentCount,
+      failed: errors.length,
+      errors,
+    });
+
+  } catch (error) {
+    console.error('[bulk-email] Error:', error);
+    res.status(500).json({ error: 'Failed to send bulk email', details: error.message });
+  }
+});
+
 // ───────────────────────
 // Shared helpers
 // ───────────────────────
