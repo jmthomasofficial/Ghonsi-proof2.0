@@ -24,18 +24,29 @@ export default function Navbar() {
   const walletMenuRef = useRef(null);
   const walletButtonRef = useRef(null);
   const isCheckingAuth = useRef(false);
+  const [isMounted, setIsMounted] = useState(false);
 
-  // Wallet address may not be immediately available on first client render; support both
-  // the Solana adapter publicKey source and persisted localStorage values (legacy + current keys).
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // IMPORTANT: To avoid hydration mismatches, only read localStorage / wallet adapter info after mount.
+  // On the server (and on the first client render), render a deterministic tree.
   const walletAddress =
-    getWalletAddress() ||
-    (typeof window !== 'undefined'
-      ? localStorage.getItem('walletAddress') || localStorage.getItem('wallet_address')
-      : null);
+    isMounted
+      ? getWalletAddress() ||
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('walletAddress') || localStorage.getItem('wallet_address')
+          : null)
+      : null;
 
   const walletName =
-    wallet?.adapter?.name ||
-    (typeof window !== 'undefined' ? localStorage.getItem('wallet_name') || localStorage.getItem('walletName') : null);
+    isMounted
+      ? wallet?.adapter?.name ||
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('wallet_name') || localStorage.getItem('walletName')
+          : null)
+      : null;
 
   const checkAuthStatus = async () => {
     if (isCheckingAuth.current) return;
@@ -141,7 +152,11 @@ export default function Navbar() {
         <div className="flex items-center gap-3" suppressHydrationWarning>
           {walletAddress && (
             <div className="hidden lg:block relative">
-              <button ref={walletButtonRef} onClick={() => setIsWalletMenuOpen(!isWalletMenuOpen)} className="flex items-center gap-2 px-3 py-2 bg-[#151925] rounded-lg border border-[#C19A4A]/30 hover:border-[#C19A4A] transition-all cursor-pointer">
+              <button
+                ref={walletButtonRef}
+                onClick={() => setIsWalletMenuOpen(!isWalletMenuOpen)}
+                className="flex items-center gap-2 px-3 py-2 bg-[#151925] rounded-lg border border-[#C19A4A]/30 hover:border-[#C19A4A] transition-all cursor-pointer"
+              >
                 <Wallet size={16} className="text-[#C19A4A]" />
                 <span className="text-[#C19A4A] text-sm font-medium">{shortenAddress(walletAddress)}</span>
                 {walletName && <span className="text-xs text-gray-400">({walletName})</span>}
@@ -152,7 +167,15 @@ export default function Navbar() {
                     <div className="text-xs text-gray-300 break-all font-mono">{walletAddress}</div>
                   </div>
                   <div className="p-2">
-                    <button onClick={() => { navigator.clipboard.writeText(walletAddress); setIsWalletMenuOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-white hover:bg-[#151925] rounded transition-colors">📋 Copy Address</button>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(walletAddress);
+                        setIsWalletMenuOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2 text-sm text-white hover:bg-[#151925] rounded transition-colors"
+                    >
+                      📋 Copy Address
+                    </button>
                     <button
                       onClick={() => {
                         disconnectWallet();
@@ -167,18 +190,33 @@ export default function Navbar() {
               )}
             </div>
           )}
-          {isLoggedIn && (
+
+          {/* Prevent hydration mismatch by not rendering auth/wallet-dependent actions until after mount */}
+          {isMounted && isLoggedIn && (
             <button onClick={() => router.push('/message')} className="relative p-2 rounded-lg hover:bg-[#151925] transition-colors">
               <Bell size={20} className="text-[#C19A4A]" />
-              {unreadCount > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">{unreadCount}</span>}
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
             </button>
           )}
-          {isLoggedIn ? (
+
+          {isMounted && isLoggedIn ? (
             <button onClick={handleSignOut} className="hidden lg:block py-2 px-5 text-white border border-[#C19A4A] bg-transparent rounded-lg text-[13px] font-medium cursor-pointer transition-all duration-200 hover:text-[#C19A4A]">Sign Out</button>
-          ) : walletAddress ? null : (
+          ) : isMounted && walletAddress ? null : (
+            // deterministic default while not mounted/auth unknown
             <button onClick={() => router.push('/login?mode=getstarted')} className="hidden lg:block py-2 px-5 text-white border border-[#C19A4A] bg-transparent rounded-lg text-[13px] font-medium cursor-pointer transition-all duration-200 hover:text-[#C19A4A]">Sign Up / Login</button>
           )}
-          <button ref={buttonRef} className="lg:hidden text-[#C19A4A]" onClick={() => setIsMenuOpen(!isMenuOpen)} onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
+
+          <button
+            ref={buttonRef}
+            className="lg:hidden text-[#C19A4A]"
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+          >
             <Menu size={24} style={{ transform: isHovered ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.3s' }} />
           </button>
         </div>

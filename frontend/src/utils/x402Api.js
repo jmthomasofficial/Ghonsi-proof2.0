@@ -16,21 +16,9 @@
 // NOTE: This implementation assumes USDC is transferred as an SPL-token transfer.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import {
-    Connection,
-    PublicKey,
-    Transaction,
-    TransactionInstruction,
-    SystemProgram,
-} from '@solana/web3.js';
+import { Connection } from '@solana/web3.js';
 
-import {
-    getAssociatedTokenAddress,
-    createAssociatedTokenAccountInstruction,
-    createTransferInstruction,
-} from '@solana/spl-token';
-
-import bs58 from 'bs58';
+import { sendUsdtPayment } from './solanaPaymentApi';
 
 export function isPaymentRequired(error) {
     return error?.response?.status === 402 || error?.status === 402;
@@ -53,68 +41,7 @@ export function parsePaymentRequirements(responseData) {
     };
 }
 
-function toBigIntAmount(amountSmallestUnit) {
-    // backend sends strings like "1000"
-    const s = String(amountSmallestUnit);
-    return BigInt(s);
-}
 
-async function ensureAtaIx(connection, payerPk, mintPk, ownerPk) {
-    const ata = await getAssociatedTokenAddress(mintPk, ownerPk, false);
-    const info = await connection.getAccountInfo(ata);
-    if (!info) {
-        return createAssociatedTokenAccountInstruction(payerPk, ata, ownerPk, mintPk);
-    }
-    return null;
-}
-
-async function sendUsdcTransaction({
-    wallet,
-    rpcUrl,
-    payTo,
-    usdcMint,
-    amountSmallestUnit,
-}) {
-    if (!wallet?.publicKey || !wallet?.sendTransaction) {
-        throw new Error('Wallet not connected');
-    }
-
-    const connection = new Connection(rpcUrl, 'confirmed');
-    const payerPk = wallet.publicKey;
-
-    const payToPk = new PublicKey(payTo);
-    const mintPk = new PublicKey(usdcMint);
-
-    // ATA owner for receiver = payTo account owner (receive USDC into their wallet ATA)
-    const senderAta = await getAssociatedTokenAddress(mintPk, payerPk, false);
-    const receiverAta = await getAssociatedTokenAddress(mintPk, payToPk, false);
-
-    // Ensure sender ATA exists (if it doesn't, Phantom will fail transfer)
-    // We only auto-create receiver ATA.
-    const receiverAtaInfo = await connection.getAccountInfo(receiverAta);
-    const receiverAtaCreationIx = receiverAtaInfo
-        ? null
-        : createAssociatedTokenAccountInstruction(payerPk, receiverAta, payToPk, mintPk);
-
-    const transferIx = createTransferInstruction(
-        senderAta,
-        receiverAta,
-        payerPk,
-        toBigIntAmount(amountSmallestUnit)
-    );
-
-    const tx = new Transaction();
-    tx.add(...(receiverAtaCreationIx ? [receiverAtaCreationIx] : []));
-    tx.add(transferIx);
-
-    // sendTransaction expects a populated tx; it will sign with Phantom.
-    const sig = await wallet.sendTransaction(tx, connection);
-
-    // Optional: wait for confirmation so backend can verify.
-    await connection.confirmTransaction(sig, 'confirmed');
-
-    return sig;
-}
 
 export async function fetchWithX402(url, options = {}, wallet = null) {
     const config = {
@@ -139,17 +66,31 @@ export async function fetchWithX402(url, options = {}, wallet = null) {
             process.env.NEXT_PUBLIC_SOLANA_RPC_URL ||
             'https://api.devnet.solana.com';
 
-        const payTo = paymentRequirements.payTo;
-        const usdcMint = paymentRequirements.asset;
         const amountSmallestUnit = paymentRequirements.maxAmountRequired;
 
-        const solanaTxSignature = await sendUsdcTransaction({
-            wallet,
-            rpcUrl,
-            payTo,
-            usdcMint,
-            amountSmallestUnit,
-        });
+        const { publicKey, signTransaction } = wallet || {};
+
+        if (!publicKey || !signTransaction) {
+            const err = new Error('Wallet not connected');
+            err.code = 'WALLET_NOT_CONNECTED';
+            err.details = {
+                hasWallet: !!wallet,
+                hasPublicKey: !!publicKey,
+                hasSignTransaction: !!signTransaction,
+                walletKeys: wallet ? Object.keys(wallet) : null,
+            };
+            throw err;
+        }
+
+        const connection = new Connection(rpcUrl, 'confirmed');
+
+        // Delegate Solana execution to the canonical payment executor
+        const solanaTxSignature = await sendUsdtPayment(
+            connection,
+            publicKey,
+            signTransaction,
+            amountSmallestUnit
+        );
 
         // Retry with signature only (backend expects X-PAYMENT = signature)
         config.headers['X-PAYMENT'] = solanaTxSignature;

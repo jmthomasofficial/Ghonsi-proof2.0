@@ -453,10 +453,29 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         )
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
 
-    // 6. Use the passed-down token directly from the React page
-    const jwt = token;
+    // 6. Acquire JWT:
+    // - Prefer the passed-in token (from React), if provided
+    // - Otherwise fetch current Supabase session token so the Edge Function can work
+    let jwt = token;
 
-    // Guard: avoid sending malformed/undefined JWTs
+    if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        jwt = data?.session?.access_token;
+
+        // Session stale or missing — try a refresh before giving up
+        if (!jwt) {
+          const { data: refreshData } = await supabase.auth.refreshSession();
+          jwt = refreshData?.session?.access_token;
+        }
+      } catch (e) {
+        console.error('[mini-me] Failed to fetch Supabase session JWT:', e);
+      }
+    }
+
+    // Debug only. IMPORTANT:
+    // Do NOT throw here, otherwise we never reach the Edge Function and we never get an HTTP 402
+    // to trigger the x402 wallet popup flow.
     if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
       const preview = typeof jwt === 'string' ? jwt : null;
       console.error('[mini-me] Invalid JWT before Claude call:', {
@@ -466,7 +485,23 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         jwtPreviewStart: preview ? preview.slice(0, 6) : null,
         jwtPreviewEnd: preview ? preview.slice(-6) : null,
       });
-      throw new Error('Supabase session JWT is missing or invalid (cannot call claude-chat).');
+
+      // Fall back to wallet-based session, same pattern getCurrentUser() already uses.
+      // Wallet users never get a real Supabase JWT, so only throw if this is ALSO missing.
+      const hasWalletSession =
+        typeof window !== 'undefined' &&
+        !!localStorage.getItem('wallet_address') &&
+        !!localStorage.getItem('session_token') &&
+        !!localStorage.getItem('user_id');
+
+      if (!hasWalletSession) {
+        throw Object.assign(
+          new Error('Not authenticated. Please log in to use Mini Me.'),
+          { code: 'AUTH_REQUIRED' }
+        );
+      }
+
+      console.log('[mini-me] No JWT but valid wallet session found, proceeding without JWT.');
     } else {
       console.log('[mini-me] JWT ok (debug):', {
         jwtParts: jwt.split('.').length,
@@ -478,16 +513,23 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     // 7. Call Claude via Edge Function
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
+    // Only attach Authorization header when we have a plausibly-valid JWT.
+    // Let the Edge Function decide how to respond (including returning HTTP 402 for x402).
+    const headers = {
+      ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+        ? { 'Authorization': `Bearer ${jwt}` }
+        : {}),
+      'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json'
+    };
+
     const response = await fetchWithX402(
       claudeUrl,
       {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${jwt}`,
-          'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-          'Content-Type': 'application/json'
-        },
+        headers,
         body: JSON.stringify({
+          userId,
           model: 'claude-haiku-4-5-20251001',
           max_tokens: 1024,
           system: systemPrompt,
@@ -530,6 +572,12 @@ export const chatWithAgent = async (userId, message, userContext = null, wallet 
   } catch (error) {
     console.error('Error in chat flow:', error);
 
+    // Auth error — user not logged in.
+    // Don't save a fake AI message, just propagate so the page can redirect to login.
+    if (error.code === 'AUTH_REQUIRED') {
+      throw error;
+    }
+
     // If this is a payment-required situation, do NOT overwrite UX with a generic error.
     // fetchWithX402 already performs the wallet popup transaction + retry on HTTP 402.
     const status = error?.response?.status ?? error?.status;
@@ -537,6 +585,12 @@ export const chatWithAgent = async (userId, message, userContext = null, wallet 
       // Optional: persist a short marker message without blocking the x402 flow retry.
       const errorMsg = 'Payment required to continue. Please complete the wallet prompt.';
       await saveAgentMessage(userId, errorMsg, null, { error: true, paymentRequired: true });
+      throw error;
+    }
+
+    // Typed wallet connection error coming from x402Api signing flow.
+    // Preserve it so the UI can trigger the same wallet connect modal flow.
+    if (error?.code === 'WALLET_NOT_CONNECTED') {
       throw error;
     }
 

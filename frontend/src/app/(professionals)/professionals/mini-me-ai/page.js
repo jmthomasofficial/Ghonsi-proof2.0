@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User } from 'lucide-react';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { useWallet } from '@/hooks/useWallet';
+import { supabase } from '@/lib/supabaseClient';
 import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getUserAgent } from '@/utils/miniMeApi';
 import { Player } from '@lottiefiles/react-lottie-player';
@@ -119,7 +120,7 @@ const SUGGESTIONS = [
 // ─── Main Component ───────────────────────────────────────────────────────────
 function MiniThemAI() {
   const router = useRouter();
-  const { wallet } = useWallet();
+  const walletContext = useWallet();
   const [agent, setAgent]                     = useState(null);
   const [chatHistory, setChatHistory]         = useState([]);
   const [chatMessage, setChatMessage]         = useState('');
@@ -128,12 +129,26 @@ function MiniThemAI() {
   const [proofs, setProofs]                   = useState([]);
   const [domainQuestions, setDomainQuestions] = useState(null);
   const [loading, setLoading]                 = useState(true);
+  const [sessionToken, setSessionToken]       = useState(null);
   const messagesEndRef                        = useRef(null);
   const messagesContainerRef                  = useRef(null);
   const subscriptionRef                       = useRef(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    // Get initial session + subscribe to reliable auth state updates
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.access_token) setSessionToken(session.access_token);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.access_token) setSessionToken(session.access_token);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -192,22 +207,57 @@ function MiniThemAI() {
   const handleSendMessage = async (overrideText) => {
     const text = (overrideText || chatMessage).trim();
     if (!text || sendingMessage || !agent) return;
+    
     setChatMessage('');
     setSendingMessage(true);
+    
     try {
-      await chatWithAgent(agent.id, text, { profile, proofs, agent, domainQuestions }, wallet);
+      if (!sessionToken) {
+        console.error("No auth token found in state, cannot authenticate with Edge Function.");
+      }
+
+      await chatWithAgent(
+        agent.id,
+        text,
+        { profile, proofs, agent, domainQuestions },
+        walletContext,
+        sessionToken
+      );
+      
     } catch (error) {
       console.error('Send message error:', error);
 
-      // If backend requires payment (x402), do not show a generic blocking alert.
-      // fetchWithX402() already triggers the wallet flow + retries; alerting here can hurt UX.
-      const status = error?.response?.status ?? error?.status;
-      if (status === 402) {
-        // keep it quiet; user will handle wallet popup / completion
+      // Auth failure should redirect to login (AUTH_REQUIRED is thrown from agentChatApi.js)
+      if (error?.code === 'AUTH_REQUIRED') {
+        router.push('/login');
         return;
       }
 
-      alert('Failed to send message. Please try again.');
+      // Wallet signing flow failed because Phantom isn't connected yet.
+      // Open the same wallet-connect modal behavior the navbar uses, then retry once.
+      if (error?.code === 'WALLET_NOT_CONNECTED') {
+        try {
+          const didConnect = await walletContext.connectWallet?.();
+          if (didConnect) {
+            await chatWithAgent(
+              agent.id,
+              text,
+              { profile, proofs, agent, domainQuestions },
+              walletContext,
+              sessionToken
+            );
+            return;
+          }
+        } catch (e) {
+          console.error('Wallet connect retry failed:', e);
+        }
+        return;
+      }
+
+      const status = error?.response?.status ?? error?.status;
+      if (status === 402) return;
+
+      console.error('Failed to send message. Please try again.');
     } finally {
       setSendingMessage(false);
     }
