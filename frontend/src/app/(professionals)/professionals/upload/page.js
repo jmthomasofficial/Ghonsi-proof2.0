@@ -718,8 +718,7 @@ function Upload() {
       });
 
       setShowPendingModal(false);
-      // Step 1: user pays $0.20 USDT first, THEN signs the Solana tx
-      setShowPaymentModal(true);
+      setShowTransactionModal(true);
 
     } catch (error) {
       console.error('Error preparing proof submission:', error);
@@ -891,7 +890,6 @@ function Upload() {
         onError={handleTransactionError}
         mintData={mintData}
         displayData={displayData}
-        paymentSignature={pendingPaymentSig}
       />
 
       {/* Syntax-highlighted JSON Preview Modal (matching portfolio.jsx) */}

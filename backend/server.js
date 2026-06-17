@@ -196,12 +196,137 @@ const deriveProgramAuthorityPda = (programId) => {
   return pda;
 };
 
+// ───────────────────────────────────────────────────────────────────────────
+// SOL/USD price: Pyth primary, CoinGecko/Binance/Coinbase fallback chain,
+// stale-cache as last resort. Refreshed on a background timer so request
+// handlers never wait on a network call — they just read whatever's cached.
+//
+// All four sources are free and require no API key.
+// ───────────────────────────────────────────────────────────────────────────
+let cachedSolPrice = null;
+let cachedSolPriceAt = 0;
+let lastSuccessfulPriceSource = null;
+
+// Pyth's published SOL/USD price feed ID. This is the standard, long-stable
+// constant, but VERIFY it against https://pyth.network/developers/price-feed-ids
+// before relying on it in production. A wrong ID just fails this one source
+// silently and falls through to the CEX chain below — not dangerous, just
+// worth a 30-second check.
+const PYTH_SOL_USD_FEED_ID = '0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56';
+
+async function fetchPythPrice() {
+  const url = `https://hermes.pyth.network/v2/updates/price/latest?ids[]=${PYTH_SOL_USD_FEED_ID}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const parsed = data?.parsed?.[0]?.price;
+  if (!parsed) return null;
+  const price = Number(parsed.price) * Math.pow(10, Number(parsed.expo));
+  return price > 0 ? price : null;
+}
+
+async function fetchSimplePrice(url, extractPrice) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const price = extractPrice(data);
+  return typeof price === 'number' && price > 0 ? price : null;
+}
+
+const SOL_PRICE_SOURCES = [
+  { name: 'pyth', fetch: fetchPythPrice },
+  {
+    name: 'coingecko',
+    fetch: () => fetchSimplePrice(
+      'https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd',
+      (d) => d?.solana?.usd
+    ),
+  },
+  {
+    name: 'binance',
+    fetch: () => fetchSimplePrice(
+      'https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT',
+      (d) => (d?.price ? parseFloat(d.price) : null)
+    ),
+  },
+  {
+    name: 'coinbase',
+    fetch: () => fetchSimplePrice(
+      'https://api.coinbase.com/v2/prices/SOL-USD/spot',
+      (d) => (d?.data?.amount ? parseFloat(d.data.amount) : null)
+    ),
+  },
+];
+
+async function fetchSolPriceFromSources() {
+  for (const source of SOL_PRICE_SOURCES) {
+    try {
+      const price = await source.fetch();
+      if (price) {
+        lastSuccessfulPriceSource = source.name;
+        return price;
+      }
+    } catch (e) {
+      console.warn(`[sol-price] ${source.name} failed:`, e.message);
+    }
+  }
+  return null;
+}
+
+async function refreshSolPrice() {
+  const price = await fetchSolPriceFromSources();
+  if (price) {
+    cachedSolPrice = price;
+    cachedSolPriceAt = Date.now();
+    console.log(`[sol-price] refreshed: $${price} (source: ${lastSuccessfulPriceSource})`);
+  } else {
+    console.warn(
+      `[sol-price] all sources failed, serving stale price from ${Math.round(
+        (Date.now() - cachedSolPriceAt) / 1000
+      )}s ago`
+    );
+  }
+}
+
+// Prime the cache once on boot, then refresh every 30s in the background.
+// Request handlers call getSolPrice() synchronously — no await, no network
+// call on the critical path.
+refreshSolPrice();
+setInterval(refreshSolPrice, 30_000);
+
+/** Returns the cached SOL/USD price, or null only if the very first boot fetch hasn't landed yet. */
+const getSolPrice = () => cachedSolPrice;
+
+/**
+ * @swagger
+ * /api/sol-price-status:
+ *   get:
+ *     tags: [Health]
+ *     summary: Debug endpoint for the cached SOL/USD price
+ *     description: Shows the current cached price, which source it came from, and how stale it is.
+ *     responses:
+ *       200:
+ *         description: Current price cache state
+ */
+app.get('/api/sol-price-status', (req, res) => {
+  res.json({
+    price: cachedSolPrice,
+    source: lastSuccessfulPriceSource,
+    ageSeconds: cachedSolPrice ? Math.round((Date.now() - cachedSolPriceAt) / 1000) : null,
+  });
+});
+
 // ───────────────────────
 // POST /api/prepare-mint
 //
 // PDA-ONLY version — no NFT, no token mint, no Metaplex.
-// Builds the submit_proof transaction, partially signs it with the admin
-// keypair, then returns it as a base64 string.
+// Builds a transaction containing TWO instructions:
+//   1. A SOL transfer from the owner to the treasury wallet, equal to
+//      $0.20 USD at the current SOL price (replaces the old USDT gate).
+//   2. The submit_proof instruction.
+// Partially signs with the admin keypair (admin co-signs the submission),
+// sets the OWNER as fee payer (owner pays the fee + rent + tx cost),
+// then returns it as a base64 string.
 // The frontend deserialises it, adds the owner signature, and submits.
 //
 // Input shape: { ownerWallet, proofId, title, description, proofType, ipfsUri }
@@ -214,7 +339,8 @@ const deriveProgramAuthorityPda = (programId) => {
  *     tags: [Proofs]
  *     summary: Build a partially-signed Solana transaction for PDA-only proof minting
  *     description: |
- *       Builds the submit_proof transaction, partially signs it with the admin keypair,
+ *       Builds a transaction with a SOL service-fee transfer ($0.20 equivalent)
+ *       plus the submit_proof instruction, partially signs it with the admin keypair,
  *       and returns a base64-encoded transaction. The frontend adds the owner signature and submits.
  *     requestBody:
  *       required: true
@@ -241,12 +367,16 @@ const deriveProgramAuthorityPda = (programId) => {
  *                 success: { type: boolean }
  *                 transaction: { type: string, description: Base64-encoded transaction }
  *                 proofPda: { type: string }
+ *                 feeLamports: { type: integer }
+ *                 solPrice: { type: number }
  *       400:
  *         description: Missing or invalid fields
  *       500:
  *         description: Server error
+ *       503:
+ *         description: SOL price unavailable
  */
-app.post('/api/prepare-mint', createSolanaPaymentMiddleware({ amount: '200000', description: 'Proof upload — $0.20 USDT' }), async (req, res) => {
+app.post('/api/prepare-mint', async (req, res) => {
   try {
     // LOG EVERYTHING WE RECEIVE
     console.log('═══════════════════════════════════════');
@@ -300,7 +430,30 @@ app.post('/api/prepare-mint', createSolanaPaymentMiddleware({ amount: '200000', 
     const proofPda = deriveProofPda(ownerPublicKey, proofId, programId);
     const programAuthorityPda = deriveProgramAuthorityPda(programId);
 
-    const tx = await program.methods
+    // ── $0.20-equivalent SOL fee → treasury, charged in the same tx ──
+    const TREASURY_WALLET = new PublicKey(
+      process.env.SOL_FEE_TREASURY_WALLET || 'CZihNy9TJ4jEAe2NGdSC6cys7755u75tTYYEm7ipA7zY'
+    );
+    const FEE_USD = 0.20;
+    const solPrice = getSolPrice();
+    if (!solPrice) {
+      // Only happens if the very first boot-time fetch hasn't landed yet —
+      // fail closed rather than guess, so nobody is silently over/undercharged.
+      return res.status(503).json({
+        success: false,
+        error: 'SOL price unavailable, please try again shortly',
+      });
+    }
+    const feeLamports = Math.ceil((FEE_USD / solPrice) * anchor.web3.LAMPORTS_PER_SOL);
+    console.log(`[prepare-mint] SOL price: $${solPrice} (source: ${lastSuccessfulPriceSource}) → fee ${feeLamports} lamports for $${FEE_USD}`);
+
+    const feeTransferIx = anchor.web3.SystemProgram.transfer({
+      fromPubkey: ownerPublicKey,
+      toPubkey: TREASURY_WALLET,
+      lamports: feeLamports,
+    });
+
+    const submitProofIx = await program.methods
       .submitProof(proofId, ipfsUri)
       .accounts({
         owner: ownerPublicKey,
@@ -309,12 +462,14 @@ app.post('/api/prepare-mint', createSolanaPaymentMiddleware({ amount: '200000', 
         admin: adminKeypair.publicKey,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
-      .transaction();
+      .instruction();
+
+    const tx = new anchor.web3.Transaction().add(feeTransferIx).add(submitProofIx);
 
     const { blockhash } = await connection.getLatestBlockhash();
     tx.recentBlockhash = blockhash;
-    tx.feePayer = adminKeypair.publicKey; // admin pays rent — owner just co-signs
-    tx.partialSign(adminKeypair);
+    tx.feePayer = ownerPublicKey;   // owner now pays fee + rent + tx cost
+    tx.partialSign(adminKeypair);    // admin co-signs to authorize submission
 
     const serialized = tx.serialize({ requireAllSignatures: false });
     const base64 = serialized.toString('base64');
@@ -325,6 +480,8 @@ app.post('/api/prepare-mint', createSolanaPaymentMiddleware({ amount: '200000', 
       success: true,
       transaction: base64,
       proofPda: proofPda.toString(),
+      feeLamports,
+      solPrice,
     });
 
   } catch (error) {
