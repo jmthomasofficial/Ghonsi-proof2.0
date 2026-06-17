@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-declare_id!("8v4agLPGyyKh3WAjuy5rifgMu3JxmKnf9azw9QjM8YYp");
+declare_id!("6kaiFeqqB6zY1L5uo6r59JrRyDBUptGXVLcf78tXPxRX");
 
 pub const PROOF_SEED: &[u8] = b"proof";
 

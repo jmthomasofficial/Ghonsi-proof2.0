@@ -6,11 +6,14 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-ghonsi_proof = "8v4agLPGyyKh3WAjuy5rifgMu3JxmKnf9azw9QjM8YYp"
+ghonsi_proof = "6kaiFeqqB6zY1L5uo6r59JrRyDBUptGXVLcf78tXPxRX"
+
+[programs.mainnet]
+ghonsi_proof = "6kaiFeqqB6zY1L5uo6r59JrRyDBUptGXVLcf78tXPxRX"
 
 [provider]
-cluster = "devnet"
-wallet = "~/.config/solana/id.json"
+cluster = "https://mainnet.helius-rpc.com/?api-key=8242c00a-41bb-4e0e-b9b0-862b785c47b1"
+wallet = "~/.config/solana/deploy-wallet.json"
 
 [scripts]
 test = "npx ts-mocha -p ./tsconfig.json -t 1000000 tests/**/*.ts"
