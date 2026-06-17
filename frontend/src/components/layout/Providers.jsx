@@ -8,8 +8,11 @@ import { WalletContext } from '@/context/WalletProvider';
 import { AgentProvider } from '@/context/AgentProvider';
 
 export default function Providers({ children }) {
-  const network = 'devnet';
-  const endpoint = useMemo(() => clusterApiUrl(network), []);
+  const network = 'mainnet-beta';
+  const endpoint = useMemo(
+    () => process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(network),
+    []
+  );
   const wallets = useMemo(() => [
     new PhantomWalletAdapter(),
     new SolflareWalletAdapter(),
