@@ -5,6 +5,7 @@ import { getCurrentUser, linkWalletToUser, sendOTPToEmail, verifyOTP } from '@/u
 import { getUserProofs, getProofStats } from '@/utils/proofsApi';
 import { getProfile, updateProfile } from '@/utils/profileApi';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
+import MainnetLaunchModal from '@/components/shared/MainnetLaunchModal';
 import {
   CheckCircle2, ExternalLink, Award, Plus, Briefcase,
   Share2, Settings, Copy, User, Clock, Wallet, Mail, X, Loader2,
@@ -545,7 +546,6 @@ const MyMiniMe = () => {
             </div>
           </div>
 
-          {/* Requested: Mini Me Control Panel */}
           <button
             onClick={() => router.push('/professionals/mini-me-control')}
             className="w-full mb-3 py-3 rounded-xl bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
@@ -618,14 +618,14 @@ function Dashboard() {
         return;
       }
       setUser(currentUser);
-      
+
       // Check user type - redirect hirers to their dashboard
       const userProfile = await getProfile(currentUser.id);
       if (userProfile?.user_type === 'hirer') {
         router.push('/hirers/dashboard');
         return;
       }
-      
+
       setProfile(userProfile);
       const userProofs = await getUserProofs(currentUser.id);
       setProofs(userProofs || []);
@@ -640,8 +640,6 @@ function Dashboard() {
     }
   }, [router]);
 
-
-
   useEffect(() => { loadDashboardData(); }, [loadDashboardData]);
 
   if (loading) {
@@ -650,6 +648,7 @@ function Dashboard() {
 
   return (
     <>
+      <MainnetLaunchModal />
 
       <div
         className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] font-sans text-white selection:bg-[#C19A4A]/30 relative overflow-hidden"
@@ -693,7 +692,7 @@ function Dashboard() {
                 <div className="lg:flex-1">
                   <RecentProofs proofs={proofs} onProofClick={setSelectedProof} />
                 </div>
-                
+
                 {/* Mobile: My Mini-Me */}
                 <div className="lg:hidden mt-8">
                   <MyMiniMe />
@@ -720,7 +719,6 @@ function Dashboard() {
           .animation-delay-4000 { animation-delay: 4s; }
         `}</style>
       </div>
-
     </>
   );
 }
