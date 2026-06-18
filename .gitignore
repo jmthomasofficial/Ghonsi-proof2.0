@@ -109,6 +109,7 @@ backend/server.pid
 # ── Optional: docs ────────────────────────
 frontend/AGENTS.md
 frontend/CLAUDE.md
+frontend/ANALYTICS_SETUP.md
 
 # Lock files
 package-lock.json

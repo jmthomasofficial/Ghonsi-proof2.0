@@ -3,6 +3,8 @@ import '@solana/wallet-adapter-react-ui/styles.css';
 import Providers from '@/components/layout/Providers';
 import NavbarWrapper from '@/components/layout/NavbarWrapper';
 import FooterWrapper from '@/components/layout/FooterWrapper';
+import PostHogProvider from '@/components/analytics/PostHogProvider';
+import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
 
 export const metadata = {
   metadataBase: new URL('https://ghonsi-proof2.vercel.app'),
@@ -33,11 +35,14 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="min-h-screen bg-[#0B0F1B] font-sans antialiased">
-        <Providers>
-          <NavbarWrapper />
-          <main>{children}</main>
-          <FooterWrapper />
-        </Providers>
+        <GoogleAnalytics />
+        <PostHogProvider>
+          <Providers>
+            <NavbarWrapper />
+            <main>{children}</main>
+            <FooterWrapper />
+          </Providers>
+        </PostHogProvider>
       </body>
     </html>
   );
