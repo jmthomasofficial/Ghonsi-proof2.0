@@ -18,7 +18,6 @@ const TransactionSignerModal = ({
   onError,
   mintData,
   displayData,
-  paymentSignature,   // ← NEW: USDT payment tx sig from SolanaPaymentModal
 }) => {
   const { publicKey, signTransaction, connected } = useWallet();
   const { connection } = useConnection();
@@ -71,12 +70,6 @@ const TransactionSignerModal = ({
     }
     console.log('[debug] BACKEND_URL:', backendUrl);
     console.log('[debug] mintData being sent:', mintData);
-    console.log('[debug] paymentSignature being sent:', paymentSignature);
-
-    if (!paymentSignature) {
-      setError('Payment signature missing. Please complete the USDT payment first.');
-      return;
-    }
 
     // ✅ Validate mintData has all required fields
     if (!mintData) {
@@ -101,11 +94,7 @@ const TransactionSignerModal = ({
       proofType: normalize(mintData.proofType),
     };
 
-    // Quick debug to confirm what we send to /api/prepare-mint.
-    // If paymentSignature is empty/expired/malformed or if backend expects
-    // different field names, this is where we catch it.
     console.log('FINAL PAYLOAD:', normalizedMintData);
-    console.log('PAYMENT SIGNATURE:', paymentSignature);
 
     const required = ['ownerWallet', 'proofId', 'ipfsUri', 'title', 'description', 'proofType'];
     const missing = required.filter((field) => {
@@ -115,7 +104,6 @@ const TransactionSignerModal = ({
     });
 
     console.log('[modal] prepare-mint payload validation:', {
-      paymentSignaturePresent: !!paymentSignature,
       mintDataPresent: !!mintData,
       normalizedMintData,
       missing,
@@ -138,7 +126,6 @@ const TransactionSignerModal = ({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-PAYMENT-TX': paymentSignature,   // ← pass the confirmed USDT tx sig
           },
           body: JSON.stringify(normalizedMintData),
         }
@@ -307,7 +294,7 @@ const TransactionSignerModal = ({
           </div>
         )}
 
-       
+
         {/* Main content — only show when ready */}
         {!isLoading && !isPreparing && !insufficientBalance && (
           <>
