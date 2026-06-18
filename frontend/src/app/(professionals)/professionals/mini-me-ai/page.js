@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User } from 'lucide-react';
 import { useWallet } from '@/hooks/useWallet';
+import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabaseClient';
 import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getUserAgent } from '@/utils/miniMeApi';
@@ -118,9 +119,16 @@ const SUGGESTIONS = [
 ];
 
 // ─── Main Component ───────────────────────────────────────────────────────────
+const isUserAuthenticated = (authState) => {
+  // Centralized auth eligibility:
+  // Authenticated ONLY when hydration is complete AND user exists.
+  return authState?.authLoading === false && !!authState?.user;
+};
+
 function MiniThemAI() {
   const router = useRouter();
   const walletContext = useWallet();
+  const { user: authUser, authLoading } = useAuth();
   const [agent, setAgent]                     = useState(null);
   const [chatHistory, setChatHistory]         = useState([]);
   const [chatMessage, setChatMessage]         = useState('');
@@ -154,7 +162,10 @@ function MiniThemAI() {
   useEffect(() => {
     const initData = async () => {
       try {
-        const currentUser = await getCurrentUser();
+        if (authLoading) return;
+
+        const currentUser = authUser || (await getCurrentUser());
+
         if (!currentUser) { router.push('/login'); return; }
 
         const userAgent = await getUserAgent(currentUser.id);
@@ -180,11 +191,11 @@ function MiniThemAI() {
       } catch (error) {
         console.error('Init error:', error);
       } finally {
-        setLoading(false);
+        if (!authLoading) setLoading(false);
       }
     };
     initData();
-  }, [router]);
+  }, [router, authLoading, authUser]);
 
   useEffect(() => {
     if (!agent) return;
@@ -207,10 +218,17 @@ function MiniThemAI() {
   const handleSendMessage = async (overrideText) => {
     const text = (overrideText || chatMessage).trim();
     if (!text || sendingMessage || !agent) return;
-    
+
+    // Preflight auth decision (centralized)
+    if (authLoading) return;
+    if (!isUserAuthenticated({ authLoading, user: authUser })) {
+      router.push('/login');
+      return;
+    }
+
     setChatMessage('');
     setSendingMessage(true);
-    
+
     try {
       if (!sessionToken) {
         console.error("No auth token found in state, cannot authenticate with Edge Function.");
@@ -221,20 +239,14 @@ function MiniThemAI() {
         text,
         { profile, proofs, agent, domainQuestions },
         walletContext,
-        sessionToken
+        sessionToken,
+        { authLoading, user: authUser }
       );
-      
     } catch (error) {
       console.error('Send message error:', error);
 
-      // Auth failure should redirect to login (AUTH_REQUIRED is thrown from agentChatApi.js)
-      if (error?.code === 'AUTH_REQUIRED') {
-        router.push('/login');
-        return;
-      }
-
-      // Wallet signing flow failed because Phantom isn't connected yet.
-      // Open the same wallet-connect modal behavior the navbar uses, then retry once.
+      // Redirects must NOT be triggered from the API layer.
+      // Only handle wallet-not-connected and other non-auth failures here.
       if (error?.code === 'WALLET_NOT_CONNECTED') {
         try {
           const didConnect = await walletContext.connectWallet?.();
@@ -244,7 +256,8 @@ function MiniThemAI() {
               text,
               { profile, proofs, agent, domainQuestions },
               walletContext,
-              sessionToken
+              sessionToken,
+              { authLoading, user: authUser }
             );
             return;
           }

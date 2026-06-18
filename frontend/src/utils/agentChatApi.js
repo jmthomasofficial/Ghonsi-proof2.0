@@ -404,7 +404,19 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null, token = null) => {
+const shouldAttachAuthHeader = (authState) => {
+  return authState?.authLoading === false && !!authState?.user;
+};
+
+export const getClaudeResponse = async (
+  userId,
+  userMessage,
+  contextWindow = 10,
+  userContext = null,
+  wallet = null,
+  token = null,
+  authState = null
+) => {
   try {
     // 1. Get recent conversation context
     const recentMessages = await getRecentContext(userId, contextWindow);
@@ -486,22 +498,10 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         jwtPreviewEnd: preview ? preview.slice(-6) : null,
       });
 
-      // Fall back to wallet-based session, same pattern getCurrentUser() already uses.
-      // Wallet users never get a real Supabase JWT, so only throw if this is ALSO missing.
-      const hasWalletSession =
-        typeof window !== 'undefined' &&
-        !!localStorage.getItem('wallet_address') &&
-        !!localStorage.getItem('session_token') &&
-        !!localStorage.getItem('user_id');
-
-      if (!hasWalletSession) {
-        throw Object.assign(
-          new Error('Not authenticated. Please log in to use Mini Me.'),
-          { code: 'AUTH_REQUIRED' }
-        );
-      }
-
-      console.log('[mini-me] No JWT but valid wallet session found, proceeding without JWT.');
+      // Stabilization rule:
+      // API layer must NEVER decide auth eligibility or throw AUTH_REQUIRED.
+      // If JWT is missing/invalid, proceed without Authorization header.
+      console.log('[mini-me] Proceeding without JWT (no auth decision in API layer).');
     } else {
       console.log('[mini-me] JWT ok (debug):', {
         jwtParts: jwt.split('.').length,
@@ -513,13 +513,13 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     // 7. Call Claude via Edge Function
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
-    // Only attach Authorization header when we have a plausibly-valid JWT.
-    // Let the Edge Function decide how to respond (including returning HTTP 402 for x402).
+    // Only attach Authorization header when we have a hydrated authenticated user.
+    // IMPORTANT: No auth-based branching beyond header inclusion. Never throw AUTH_REQUIRED.
     const headers = {
-      ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
-        ? { 'Authorization': `Bearer ${jwt}` }
+      ...(shouldAttachAuthHeader(authState) && jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+        ? { Authorization: `Bearer ${jwt}` }
         : {}),
-      'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       'Content-Type': 'application/json'
     };
 
@@ -564,10 +564,10 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
   }
 };
 
-export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null) => {
+export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null, authState = null) => {
   try {
     await saveUserMessage(userId, message);
-    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
+    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token, authState);
     return response;
   } catch (error) {
     console.error('Error in chat flow:', error);

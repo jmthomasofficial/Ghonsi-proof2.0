@@ -1,32 +1,50 @@
-import { useState, useEffect } from 'react';
-import { login as authLogin, logout as authLogout, isAuthenticated, getCurrentUser } from '@/utils/auth';
+import { useState, useEffect, useCallback } from 'react';
+import { logout as authLogout, login as authLogin, isAuthenticated, getCurrentUser, getSession } from '@/utils/supabaseAuth';
 
 export const useAuth = () => {
+  const [authLoading, setAuthLoading] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState(null);
 
-  useEffect(() => {
-    const checkAuth = () => {
-      const authenticated = isAuthenticated();
+  const hydrate = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      // Ensure Supabase session hydration completes before deciding.
+      // getCurrentUser() itself checks both Supabase session and wallet/localStorage session.
+      await getSession().catch(() => null);
+
+      const authenticated = await isAuthenticated().catch(() => false);
       setIsLoggedIn(authenticated);
+
       if (authenticated) {
-        setUser(getCurrentUser());
+        const resolved = await getCurrentUser();
+        setUser(resolved);
+      } else {
+        setUser(null);
       }
-    };
-    checkAuth();
+    } catch (e) {
+      setIsLoggedIn(false);
+      setUser(null);
+    } finally {
+      setAuthLoading(false);
+    }
   }, []);
 
-  const login = (email, walletAddress) => {
-    authLogin(email, walletAddress);
-    setIsLoggedIn(true);
-    setUser(getCurrentUser());
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  const login = async (email, walletAddress) => {
+    await authLogin(email, walletAddress);
+    await hydrate();
   };
 
-  const logout = () => {
-    authLogout();
+  const logout = async () => {
+    await authLogout();
     setIsLoggedIn(false);
     setUser(null);
+    setAuthLoading(false);
   };
 
-  return { isLoggedIn, user, login, logout };
+  return { isLoggedIn, user, authLoading, login, logout };
 };
