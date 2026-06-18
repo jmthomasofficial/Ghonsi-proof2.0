@@ -1,18 +1,12 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { initPostHog, posthog } from '@/lib/analytics';
 
-export default function PostHogProvider({ children }) {
+function PostHogPageView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // Initialize PostHog
-  useEffect(() => {
-    initPostHog();
-  }, []);
-
-  // Track pageviews
   useEffect(() => {
     if (pathname && typeof window !== 'undefined') {
       let url = window.origin + pathname;
@@ -25,5 +19,21 @@ export default function PostHogProvider({ children }) {
     }
   }, [pathname, searchParams]);
 
-  return <>{children}</>;
+  return null;
+}
+
+export default function PostHogProvider({ children }) {
+  // Initialize PostHog
+  useEffect(() => {
+    initPostHog();
+  }, []);
+
+  return (
+    <>
+      <Suspense fallback={null}>
+        <PostHogPageView />
+      </Suspense>
+      {children}
+    </>
+  );
 }
