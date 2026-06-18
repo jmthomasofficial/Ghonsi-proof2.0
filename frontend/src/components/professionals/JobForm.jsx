@@ -43,7 +43,11 @@ const JobForm = ({ onCreate }) => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <input value={location} onChange={e=>setLocation(e.target.value)} placeholder="Location" className="bg-[#0B0F1B] border border-[#2A2E3D] rounded px-3 py-2 text-white" />
+        <select value={location} onChange={e=>setLocation(e.target.value)} className="bg-[#0B0F1B] border border-[#2A2E3D] rounded px-3 py-2 text-white">
+          <option>Remote</option>
+          <option>On-site</option>
+          <option>Hybrid</option>
+        </select>
         <select value={type} onChange={e=>setType(e.target.value)} className="bg-[#0B0F1B] border border-[#2A2E3D] rounded px-3 py-2 text-white">
           <option>Full-time</option>
           <option>Part-time</option>

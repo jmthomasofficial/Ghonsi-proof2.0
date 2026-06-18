@@ -200,7 +200,7 @@ export default function AdminDashboard() {
         supabase.from('profiles').select('*'),
         supabase.from('proofs').select('*'),
         supabase.from('messages').select('*').order('created_at', { ascending: false }),
-        supabase.from('jobs').select('*').order('posted_at', { ascending: false }),
+        supabase.from('ghonsi_jobs').select('*').order('posted_at', { ascending: false }),
         supabase.from('hirer_profiles').select('*'),
       ]);
 
@@ -277,7 +277,7 @@ export default function AdminDashboard() {
       .on('postgres_changes', { event:'*', schema:'public', table:'profiles' },      fetchAllData)
       .on('postgres_changes', { event:'*', schema:'public', table:'proofs' },        fetchAllData)
       .on('postgres_changes', { event:'*', schema:'public', table:'messages' },      fetchAllData)
-      .on('postgres_changes', { event:'*', schema:'public', table:'jobs' },          fetchAllData)
+      .on('postgres_changes', { event:'*', schema:'public', table:'ghonsi_jobs' },   fetchAllData)
       .on('postgres_changes', { event:'*', schema:'public', table:'hirer_profiles' },fetchAllData)
       .subscribe();
     return () => supabase.removeChannel(channel);
@@ -316,9 +316,9 @@ export default function AdminDashboard() {
     if (!jobForm.title) return;
     const payload = { ...jobForm, posted_at: new Date().toISOString() };
     if (editingJob) {
-      await supabase.from('jobs').update(payload).eq('id', editingJob.id);
+      await supabase.from('ghonsi_jobs').update(payload).eq('id', editingJob.id);
     } else {
-      await supabase.from('jobs').insert([payload]);
+      await supabase.from('ghonsi_jobs').insert([payload]);
     }
     setShowJobForm(false); setEditingJob(null);
     setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false });
@@ -326,18 +326,18 @@ export default function AdminDashboard() {
   };
 
   const handleJobStatus = async (jobId, status) => {
-    await supabase.from('jobs').update({ status }).eq('id', jobId);
+    await supabase.from('ghonsi_jobs').update({ status }).eq('id', jobId);
     setJobs(prev => prev.map(j => j.id === jobId ? { ...j, status } : j));
   };
 
   const handleJobPin = async (jobId, pinned) => {
-    await supabase.from('jobs').update({ pinned }).eq('id', jobId);
+    await supabase.from('ghonsi_jobs').update({ pinned }).eq('id', jobId);
     setJobs(prev => prev.map(j => j.id === jobId ? { ...j, pinned } : j));
   };
 
   const handleDeleteJob = async (jobId) => {
     if (!confirm('Delete this job post?')) return;
-    await supabase.from('jobs').delete().eq('id', jobId);
+    await supabase.from('ghonsi_jobs').delete().eq('id', jobId);
     setJobs(prev => prev.filter(j => j.id !== jobId));
   };
 

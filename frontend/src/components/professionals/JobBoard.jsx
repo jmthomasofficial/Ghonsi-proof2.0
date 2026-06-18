@@ -17,6 +17,10 @@ const JobBoard = forwardRef((props, ref) => {
   const [viewApplicantsFor, setViewApplicantsFor] = useState(null);
   const [showAuthMessage, setShowAuthMessage] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Active Jobs');
+  const [sourceFilter, setSourceFilter] = useState('All Jobs');
+  const [locationFilter, setLocationFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
 
   useEffect(() => { load(); }, []);
 
@@ -73,12 +77,88 @@ const JobBoard = forwardRef((props, ref) => {
 
   const filtered = jobs.filter(j => {
     const matchesQuery = !query || [j.title, j.company, j.description, j.tags?.join(' ')].join(' ').toLowerCase().includes(query.toLowerCase());
-    const matchesType = filterType === 'All' || j.type === filterType;
-    return matchesQuery && matchesType;
+    const matchesStatus = statusFilter === 'Active Jobs' ? j.status === 'active' : j.status === 'closed';
+    const matchesSource = sourceFilter === 'All Jobs' || 
+                          (sourceFilter === 'Ghonsi Jobs' && j.is_ghonsi_job) || 
+                          (sourceFilter === 'External Jobs' && !j.is_ghonsi_job);
+    const matchesLocation = locationFilter === 'All' || j.location === locationFilter;
+    const matchesType = typeFilter === 'All' || j.type === typeFilter;
+    return matchesQuery && matchesStatus && matchesSource && matchesLocation && matchesType;
   });
 
   return (
     <section className="bg-transparent">
+      {/* Primary Status Filter */}
+      <div className="flex items-center gap-3 mb-4">
+        {['Active Jobs', 'Closed Jobs'].map(status => (
+          <button
+            key={status}
+            onClick={() => setStatusFilter(status)}
+            className={`px-5 py-2.5 rounded-full font-semibold text-sm transition-all ${
+              statusFilter === status
+                ? 'bg-[#C19A4A] text-[#0B0F1B]'
+                : 'bg-[#151925] text-gray-400 hover:text-white border border-[#2A2E3D]'
+            }`}
+          >
+            {status}
+          </button>
+        ))}
+      </div>
+
+      {/* Source Filter */}
+      <div className="flex items-center gap-3 mb-4">
+        {['All Jobs', 'Ghonsi Jobs', 'External Jobs'].map(source => (
+          <button
+            key={source}
+            onClick={() => setSourceFilter(source)}
+            className={`px-4 py-2 rounded-full font-medium text-sm transition-all ${
+              sourceFilter === source
+                ? 'bg-[#C19A4A]/20 text-[#C19A4A] border border-[#C19A4A]'
+                : 'bg-[#151925] text-gray-400 hover:text-white border border-[#2A2E3D]'
+            }`}
+          >
+            {source}
+          </button>
+        ))}
+      </div>
+
+      {/* Location & Type Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <div className="flex items-center gap-2">
+          <span className="text-gray-400 text-sm font-medium">Location:</span>
+          {['All', 'Remote', 'On-site', 'Hybrid'].map(loc => (
+            <button
+              key={loc}
+              onClick={() => setLocationFilter(loc)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+                locationFilter === loc
+                  ? 'bg-[#C19A4A]/20 text-[#C19A4A] border border-[#C19A4A]'
+                  : 'bg-[#151925] text-gray-400 hover:text-white border border-[#2A2E3D]'
+              }`}
+            >
+              {loc}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-gray-400 text-sm font-medium">Type:</span>
+          {['All', 'Full-time', 'Part-time', 'Contract'].map(type => (
+            <button
+              key={type}
+              onClick={() => setTypeFilter(type)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+                typeFilter === type
+                  ? 'bg-[#C19A4A]/20 text-[#C19A4A] border border-[#C19A4A]'
+                  : 'bg-[#151925] text-gray-400 hover:text-white border border-[#2A2E3D]'
+              }`}
+            >
+              {type}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex items-center justify-between mb-6 gap-4">
         <div className="flex-1 relative">
           <input
@@ -90,17 +170,6 @@ const JobBoard = forwardRef((props, ref) => {
         </div>
 
         <div className="flex items-center gap-3">
-          <select
-            value={filterType}
-            onChange={e => setFilterType(e.target.value)}
-            className="bg-[#151925] text-white px-4 py-2 rounded-lg border border-[#2A2E3D] text-sm"
-          >
-            <option>All</option>
-            <option>Full-time</option>
-            <option>Part-time</option>
-            <option>Contract</option>
-          </select>
-
           <button
             onClick={() => setShowPost(true)}
             className="bg-[#C19A4A] text-[#0B0F1B] px-4 py-2 rounded-lg font-bold hover:bg-[#d4af37]"

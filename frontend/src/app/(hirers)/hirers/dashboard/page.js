@@ -20,9 +20,9 @@ const DashboardHirers = () => {
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [stats, setStats] = useState([
     { label: 'Active Jobs', value: '0', icon: Briefcase, color: '#C19A4A' },
-    { label: 'Total Applicants', value: '0', icon: Users, color: '#C19A4A' },
-    { label: 'Pending Reviews', value: '0', icon: Clock, color: '#C19A4A' },
-    { label: 'Hired', value: '0', icon: CheckCircle, color: '#C19A4A' }
+    { label: 'Closed Jobs', value: '0', icon: CheckCircle, color: '#C19A4A' },
+    { label: 'Ghonsi Jobs', value: '0', icon: Building2, color: '#C19A4A' },
+    { label: 'External Jobs', value: '0', icon: Users, color: '#C19A4A' }
   ]);
 
   // Load hirer data on mount
@@ -56,10 +56,18 @@ const DashboardHirers = () => {
         setHirerProfile(profile);
         console.log('✅ Hirer profile loaded:', profile);
 
-        // Load jobs
+        // Load jobs (external jobs posted by this hirer)
         const jobsData = await getHirerJobs(user.id);
         setJobs(jobsData);
         console.log('✅ Jobs loaded:', jobsData?.length, 'jobs');
+        
+        // Load Ghonsi admin jobs
+        const { data: ghonsiJobsData, error: ghonsiError } = await supabase
+          .from('ghonsi_jobs')
+          .select('*')
+          .order('posted_at', { ascending: false });
+        
+        const ghonsiJobs = ghonsiJobsData || [];
 
         // Load applicants
         const applicantsData = await getHirerApplicants(user.id);
@@ -71,17 +79,17 @@ const DashboardHirers = () => {
 
         // Calculate stats
         const activeJobs = jobsData.filter(job => job.status === 'active').length;
-        const totalApplicants = applicantsData.length;
-        const pendingReviews = applicantsData.filter(app => app.status === 'pending' || app.status === 'under_review').length;
-        const hired = applicantsData.filter(app => app.status === 'hired').length;
+        const closedJobs = applicantsData.filter(app => app.status === 'accepted').length;
+        const ghonsiJobsCount = ghonsiJobs.filter(job => job.status === 'published').length;
+        const externalJobs = jobsData.length;
 
-        console.log('📊 Stats calculated:', { activeJobs, totalApplicants, pendingReviews, hired });
+        console.log('📊 Stats calculated:', { activeJobs, closedJobs, ghonsiJobsCount, externalJobs });
 
         setStats([
           { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
-          { label: 'Total Applicants', value: totalApplicants.toString(), icon: Users, color: '#C19A4A' },
-          { label: 'Pending Reviews', value: pendingReviews.toString(), icon: Clock, color: '#C19A4A' },
-          { label: 'Hired', value: hired.toString(), icon: CheckCircle, color: '#C19A4A' }
+          { label: 'Closed Jobs', value: closedJobs.toString(), icon: CheckCircle, color: '#C19A4A' },
+          { label: 'Ghonsi Jobs', value: ghonsiJobsCount.toString(), icon: Building2, color: '#C19A4A' },
+          { label: 'External Jobs', value: externalJobs.toString(), icon: Users, color: '#C19A4A' }
         ]);
       } catch (error) {
         console.error('❌ Error loading hirer data:', error);
@@ -270,7 +278,7 @@ const DashboardHirers = () => {
                 </button>
               )}
               <button 
-                  onClick={() => router.push('/hirers/request')}
+                  onClick={() => router.push('/hirers/post-job')}
                   className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
