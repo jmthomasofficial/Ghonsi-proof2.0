@@ -8,9 +8,9 @@ const JobMarketplace = () => {
   const jobBoardRef = useRef(null);
   const [stats, setStats] = useState([
     { icon: Briefcase, label: 'Active Jobs', value: '0', color: 'text-blue-400' },
-    { icon: Users, label: 'Job Seekers', value: '0', color: 'text-green-400' },
-    { icon: Building2, label: 'Companies', value: '0', color: 'text-purple-400' },
-    { icon: TrendingUp, label: 'Hired This Week', value: '0', color: 'text-[#C19A4A]' }
+    { icon: TrendingUp, label: 'Closed Jobs', value: '0', color: 'text-green-400' },
+    { icon: Building2, label: 'Ghonsi Jobs', value: '0', color: 'text-purple-400' },
+    { icon: Users, label: 'External Jobs', value: '0', color: 'text-[#C19A4A]' }
   ]);
 
   useEffect(() => {
@@ -25,25 +25,22 @@ const JobMarketplace = () => {
         .select('*', { count: 'exact', head: true })
         .eq('status', 'active');
 
-      // Get job seekers (professionals) count
-      const { count: jobSeekersCount } = await supabase
-        .from('profiles')
+      // Get closed jobs count
+      const { count: closedJobsCount } = await supabase
+        .from('jobs')
         .select('*', { count: 'exact', head: true })
-        .eq('user_type', 'professional');
+        .eq('status', 'closed');
 
-      // Get companies count
-      const { count: companiesCount } = await supabase
-        .from('hirer_profiles')
+      // Get Ghonsi jobs count (from ghonsi_jobs table)
+      const { count: ghonsiJobsCount } = await supabase
+        .from('ghonsi_jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'published');
+
+      // Get external jobs count (all jobs)
+      const { count: externalJobsCount } = await supabase
+        .from('jobs')
         .select('*', { count: 'exact', head: true });
-
-      // Get hired this week count
-      const oneWeekAgo = new Date();
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      const { count: hiredThisWeekCount } = await supabase
-        .from('job_applications')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'hired')
-        .gte('updated_at', oneWeekAgo.toISOString());
 
       // Format numbers
       const formatNumber = (num) => {
@@ -55,9 +52,9 @@ const JobMarketplace = () => {
 
       setStats([
         { icon: Briefcase, label: 'Active Jobs', value: formatNumber(activeJobsCount || 0), color: 'text-blue-400' },
-        { icon: Users, label: 'Job Seekers', value: formatNumber(jobSeekersCount || 0), color: 'text-green-400' },
-        { icon: Building2, label: 'Companies', value: formatNumber(companiesCount || 0), color: 'text-purple-400' },
-        { icon: TrendingUp, label: 'Hired This Week', value: formatNumber(hiredThisWeekCount || 0), color: 'text-[#C19A4A]' }
+        { icon: TrendingUp, label: 'Closed Jobs', value: formatNumber(closedJobsCount || 0), color: 'text-green-400' },
+        { icon: Building2, label: 'Ghonsi Jobs', value: formatNumber(ghonsiJobsCount || 0), color: 'text-purple-400' },
+        { icon: Users, label: 'External Jobs', value: formatNumber(externalJobsCount || 0), color: 'text-[#C19A4A]' }
       ]);
     } catch (error) {
       console.error('Error loading stats:', error);

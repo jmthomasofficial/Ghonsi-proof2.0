@@ -1,16 +1,19 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Search, Filter, Briefcase, Users, Clock, CheckCircle, XCircle, Eye, Edit, Trash2, MoreVertical, Building2 } from 'lucide-react';
+import { ArrowLeft, Plus, Search, Filter, Briefcase, Users, Clock, CheckCircle, XCircle, Eye, Edit, Trash2, MoreVertical, Building2, X, HelpCircle } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getHirerProfile, getHirerJobs, getHirerApplicants } from '@/utils/hirerProfileApi';
 import { supabase } from '@/lib/supabaseClient';
+import OnboardingTour from '@/components/shared/OnboardingTour';
 
 const DashboardHirers = () => {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [showDropdown, setShowDropdown] = useState(null);
+  const [closingJob, setClosingJob] = useState(null);
+  const [showTour, setShowTour] = useState(false);
   const [loading, setLoading] = useState(true);
   const [hirerProfile, setHirerProfile] = useState(null);
   const [jobs, setJobs] = useState([]);
@@ -21,9 +24,37 @@ const DashboardHirers = () => {
   const [stats, setStats] = useState([
     { label: 'Active Jobs', value: '0', icon: Briefcase, color: '#C19A4A' },
     { label: 'Closed Jobs', value: '0', icon: CheckCircle, color: '#C19A4A' },
-    { label: 'Ghonsi Jobs', value: '0', icon: Building2, color: '#C19A4A' },
-    { label: 'External Jobs', value: '0', icon: Users, color: '#C19A4A' }
+    { label: 'Accepted Applicants', value: '0', icon: Users, color: '#C19A4A' }
   ]);
+
+  // Tour steps for onboarding
+  const tourSteps = [
+    {
+      selector: '[data-tour="edit-profile"]',
+      title: 'Edit profile',
+      content: 'You can edit your company profile here. Companies with rich profiles get more applicants.'
+    },
+    {
+      selector: '[data-tour="post-job"]',
+      title: 'Post new job',
+      content: 'Attract the right talent by posting your open roles here. Talents can apply using their portfolio or your custom requirements.'
+    },
+    {
+      selector: '[data-tour="search"]',
+      title: 'Search',
+      content: 'Search for marketers in your niche here. You will find marketers with timestamped proofs of work, showing that they are experienced long before the opportunity showed up.'
+    },
+    {
+      selector: '[data-tour="request"]',
+      title: 'Request',
+      content: 'Request for portfolios directly from marketers who pique your interest. Requests are subject to acceptance or denial by talents.'
+    },
+    {
+      selector: '[data-tour="notifications"]',
+      title: 'Notification bell',
+      content: 'Get direct portfolio responses from marketers who accept or deny your requests.'
+    }
+  ];
 
   // Load hirer data on mount
   useEffect(() => {
@@ -50,6 +81,23 @@ const DashboardHirers = () => {
           router.push('/professionals/dashboard');
           return;
         }
+
+        // Check if tour should auto-start (7 days since last view)
+        const lastTourDate = localStorage.getItem('hirer_dashboard_last_visit');
+        const currentDate = new Date().getTime();
+        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+        
+        if (lastTourDate) {
+          const daysSinceLastVisit = currentDate - parseInt(lastTourDate);
+          if (daysSinceLastVisit >= sevenDaysMs) {
+            // Reset tour completion and show tour
+            localStorage.removeItem('hirer_dashboard_tour_completed');
+            setShowTour(true);
+          }
+        }
+        
+        // Update last visit timestamp
+        localStorage.setItem('hirer_dashboard_last_visit', currentDate.toString());
 
         // Load hirer profile
         const profile = await getHirerProfile(user.id);
@@ -79,17 +127,15 @@ const DashboardHirers = () => {
 
         // Calculate stats
         const activeJobs = jobsData.filter(job => job.status === 'active').length;
-        const closedJobs = applicantsData.filter(app => app.status === 'accepted').length;
-        const ghonsiJobsCount = ghonsiJobs.filter(job => job.status === 'published').length;
-        const externalJobs = jobsData.length;
+        const closedJobs = jobsData.filter(job => job.status === 'closed').length;
+        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
 
-        console.log('📊 Stats calculated:', { activeJobs, closedJobs, ghonsiJobsCount, externalJobs });
+        console.log('📊 Stats calculated:', { activeJobs, closedJobs, acceptedApplicants });
 
         setStats([
           { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
           { label: 'Closed Jobs', value: closedJobs.toString(), icon: CheckCircle, color: '#C19A4A' },
-          { label: 'Ghonsi Jobs', value: ghonsiJobsCount.toString(), icon: Building2, color: '#C19A4A' },
-          { label: 'External Jobs', value: externalJobs.toString(), icon: Users, color: '#C19A4A' }
+          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
         ]);
       } catch (error) {
         console.error('❌ Error loading hirer data:', error);
@@ -166,6 +212,60 @@ const DashboardHirers = () => {
     setShowReviewModal(true);
   };
 
+  // Handle close job
+  const handleCloseJob = async (jobId) => {
+    if (!confirm('Are you sure you want to close this job? It will no longer accept new applications.')) {
+      return;
+    }
+
+    try {
+      setClosingJob(jobId);
+      console.log('🔒 Closing job:', jobId);
+
+      const { error } = await supabase
+        .from('jobs')
+        .update({ status: 'closed' })
+        .eq('id', jobId);
+
+      if (error) {
+        console.error('❌ Error closing job:', error);
+        alert('Failed to close job');
+        return;
+      }
+
+      console.log('✅ Job closed successfully');
+
+      // Refresh data
+      const user = await getCurrentUser();
+      if (user) {
+        const jobsData = await getHirerJobs(user.id);
+        setJobs(jobsData);
+
+        const applicantsData = await getHirerApplicants(user.id);
+        setApplicants(applicantsData);
+
+        // Recalculate stats
+        const activeJobs = jobsData.filter(job => job.status === 'active').length;
+        const closedJobs = jobsData.filter(job => job.status === 'closed').length;
+        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
+        const externalJobs = jobsData.length;
+
+        setStats([
+          { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
+          { label: 'Closed Jobs', value: closedJobs.toString(), icon: CheckCircle, color: '#C19A4A' },
+          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
+        ]);
+      }
+
+      alert('Job closed successfully!');
+    } catch (error) {
+      console.error('❌ Error in handleCloseJob:', error);
+      alert('An error occurred while closing the job');
+    } finally {
+      setClosingJob(null);
+    }
+  };
+
   const handleUpdateApplicationStatus = async (status) => {
     if (!selectedApplicant) return;
     
@@ -199,13 +299,12 @@ const DashboardHirers = () => {
         // Recalculate stats
         const totalApplicants = applicantsData.length;
         const pendingReviews = applicantsData.filter(app => app.status === 'pending' || app.status === 'under_review').length;
-        const hired = applicantsData.filter(app => app.status === 'accepted').length;
+        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
 
         setStats(prev => [
           prev[0],
-          { label: 'Total Applicants', value: totalApplicants.toString(), icon: Users, color: '#C19A4A' },
-          { label: 'Pending Reviews', value: pendingReviews.toString(), icon: Clock, color: '#C19A4A' },
-          { label: 'Hired', value: hired.toString(), icon: CheckCircle, color: '#C19A4A' }
+          prev[1],
+          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
         ]);
       }
 
@@ -231,6 +330,15 @@ const DashboardHirers = () => {
 
   return (
     <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white font-sans">
+      {/* Onboarding Tour */}
+      {showTour && (
+        <OnboardingTour 
+          steps={tourSteps} 
+          storageKey="hirer_dashboard_tour_completed"
+          onComplete={() => setShowTour(false)}
+        />
+      )}
+      
       <main className="flex-grow max-w-7xl mx-auto px-6 py-8">
         {/* Header */}
         <div className="mb-8 mt-[75px]">
@@ -270,6 +378,7 @@ const DashboardHirers = () => {
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
               {hirerProfile && (
                 <button 
+                  data-tour="edit-profile"
                   onClick={() => router.push('/hirers/create-profile')}
                   className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-xs font-medium px-4 py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5"
                 >
@@ -278,6 +387,7 @@ const DashboardHirers = () => {
                 </button>
               )}
               <button 
+                  data-tour="post-job"
                   onClick={() => router.push('/hirers/post-job')}
                   className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg shadow-[#C19A4A]/20 transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center gap-1.5"
               >
@@ -288,7 +398,7 @@ const DashboardHirers = () => {
           </div>
 
           {/* Stats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
             {stats.map((stat, index) => (
               <div 
                 key={index}
@@ -309,13 +419,15 @@ const DashboardHirers = () => {
           {/* Navigation buttons (requested) */}
           <div className="flex flex-wrap items-center gap-2">
             <button
+              data-tour="search"
               onClick={() => router.push('/hirers/search')}
               className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-xs font-bold px-4 py-2 rounded-lg transition-all"
             >
               Search
             </button>
             <button
-              onClick={() => router.push('/hirers/request')}
+              data-tour="request"
+              onClick={() => router.push('/hirers/search#bubbles-section')}
               className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-xs font-bold px-4 py-2 rounded-lg transition-all"
             >
               Request
@@ -325,6 +437,16 @@ const DashboardHirers = () => {
               className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-xs font-bold px-4 py-2 rounded-lg transition-all"
             >
               Mini Me Control
+            </button>
+            <button
+              onClick={() => {
+                localStorage.removeItem('hirer_dashboard_tour_completed');
+                setShowTour(true);
+              }}
+              className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-[#C19A4A] hover:text-white p-2 rounded-lg transition-all"
+              title="Restart Tour"
+            >
+              <HelpCircle className="w-4 h-4" />
             </button>
           </div>
 
@@ -379,12 +501,14 @@ const DashboardHirers = () => {
             <section className="bg-white/5 border border-white/10 rounded-xl p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-medium text-white">Active Job Postings</h2>
-                <button 
-                  onClick={() => setActiveTab('jobs')}
-                  className="text-[#C19A4A] text-sm hover:underline"
-                >
-                  View All
-                </button>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => setActiveTab('jobs')}
+                    className="text-[#C19A4A] text-sm hover:underline"
+                  >
+                    View All
+                  </button>
+                </div>
               </div>
               <div className="space-y-4">
                 {jobs.filter(job => job.status === 'active').length === 0 ? (
@@ -428,6 +552,18 @@ const DashboardHirers = () => {
                           <span className="text-[#C19A4A] font-semibold">{getApplicantCount(job.id)}</span> applicants
                         </span>
                         <div className="flex items-center gap-2">
+                          <button 
+                            onClick={() => handleCloseJob(job.id)}
+                            disabled={closingJob === job.id}
+                            className="text-white/60 hover:text-red-400 transition-colors p-2 disabled:opacity-50"
+                            title="Close Job"
+                          >
+                            {closingJob === job.id ? (
+                              <div className="w-4 h-4 border-2 border-white/20 border-t-red-400 rounded-full animate-spin" />
+                            ) : (
+                              <X className="w-4 h-4" />
+                            )}
+                          </button>
                           <button 
                             onClick={() => setSelectedJobDetails(job)}
                             className="text-white/60 hover:text-[#C19A4A] transition-colors p-2"

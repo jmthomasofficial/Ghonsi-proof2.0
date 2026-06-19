@@ -47,7 +47,7 @@ function LoginInner() {
         if (!domainHirerRow) {
           router.push('/hirers/domain-questions');
         } else {
-          router.push('/hirers/search');
+          router.push('/hirers/dashboard');
         }
         return;
       }

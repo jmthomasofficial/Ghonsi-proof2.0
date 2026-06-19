@@ -120,8 +120,8 @@ function DomainQuestions() {
         
         window.dispatchEvent(new Event('auth-state-changed'));
         
-        // 3. After domain questions, skip AI handover and go directly to hirer search/explore
-        router.push('/hirers/search');
+        // 3. After domain questions, skip AI handover and go directly to hirer dashboard
+        router.push('/hirers/dashboard');
       } catch (error) {
         console.error('Error saving domain questions:', error);
         setSubmitError(error.message || 'Failed to save your responses. Please try again.');

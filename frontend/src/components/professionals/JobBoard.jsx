@@ -43,6 +43,13 @@ const JobBoard = forwardRef((props, ref) => {
 
   const handleApplyClick = async (job) => {
     try {
+      // Check if job is closed
+      if (job.status === 'closed') {
+        setAuthMessage('This job is closed and is no longer accepting applications');
+        setShowAuthMessage(true);
+        return;
+      }
+
       const user = await getCurrentUser();
       
       if (!user) {

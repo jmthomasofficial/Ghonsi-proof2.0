@@ -11,7 +11,6 @@ import { fetchProfiles } from '@/utils/profileApi';
 import { PROFESSION_CATEGORIES } from './CATEGORY_FILTERS';
 import { generateInitialsAvatar, generateDefaultAvatar } from '@/utils/avatarUtils';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
-// Image moved to public: /assets/ghonsi-proof-logos/transparent-png-logo/4.png;
 
 // ─── Static search data ────────────────────────────────────────────────────────
 const STATIC_DATA = [
@@ -553,6 +552,18 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [loadProfiles]);
 
+  // Scroll to bubbles section when hash is present
+  useEffect(() => {
+    if (window.location.hash === '#bubbles-section') {
+      setTimeout(() => {
+        const element = document.getElementById('bubbles-section');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+    }
+  }, []);
+
   const handleBubbleClick = (bubble, event) => {
     event.stopPropagation();
     setIsPinned(true);
@@ -852,7 +863,7 @@ export default function Home() {
         </section>
 
         {/* Bubble explorer */}
-        <section className="relative w-full rounded-[1.5rem] overflow-hidden mb-12 flex flex-col items-center bubbles-section shadow-[0_0_30px_rgba(193,154,74,0.05)]" style={{ height: `${bubbleContainerHeight}px` }}>
+        <section id="bubbles-section" className="relative w-full rounded-[1.5rem] overflow-hidden mb-12 flex flex-col items-center bubbles-section shadow-[0_0_30px_rgba(193,154,74,0.05)]" style={{ height: `${bubbleContainerHeight}px` }}>
           <div className="absolute inset-0 p-[2px] rounded-[1.5rem] bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500">
             <div className="w-full h-full rounded-[1.4rem] bg-gradient-to-b from-[#0B0F1B] to-[#131825] relative overflow-hidden">
           <div
@@ -868,7 +879,7 @@ export default function Home() {
             <p className="text-[#d9b563] text-sm md:text-base font-medium leading-relaxed tracking-wide">
               Click on any bubble to explore verified
               <br />
-              Web3 professionals
+              professionals
             </p>
             <button
               onClick={loadProfiles}

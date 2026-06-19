@@ -3,14 +3,23 @@ import React from 'react';
 import { Users } from 'lucide-react';
 
 const JobCard = ({ job, onApply, onManage }) => {
+  const isClosed = job.status === 'closed';
+  
   return (
-    <div className="bg-[#151925] rounded-xl p-5 border border-[#C19A4A]/20">
+    <div className={`bg-[#151925] rounded-xl p-5 border ${isClosed ? 'border-white/10 opacity-75' : 'border-[#C19A4A]/20'}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-lg bg-[#0B0F1B] flex items-center justify-center text-[#C19A4A] font-bold">{(job.company||'C').charAt(0)}</div>
             <div>
-              <h3 className="text-lg font-bold">{job.title}</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold">{job.title}</h3>
+                {isClosed && (
+                  <span className="px-2 py-1 bg-red-500/10 border border-red-500/30 rounded text-xs font-medium text-red-400">
+                    CLOSED
+                  </span>
+                )}
+              </div>
               <div className="text-sm text-gray-400">{job.company} • {job.location || 'Remote'}</div>
             </div>
           </div>
@@ -25,7 +34,17 @@ const JobCard = ({ job, onApply, onManage }) => {
         </div>
 
         <div className="flex-shrink-0 flex flex-col items-end gap-2">
-          <button onClick={onApply} className="bg-[#C19A4A] text-[#0B0F1B] px-3 py-2 rounded-lg font-medium">Apply</button>
+          <button 
+            onClick={onApply} 
+            disabled={isClosed}
+            className={`px-3 py-2 rounded-lg font-medium transition-all ${
+              isClosed 
+                ? 'bg-gray-600 text-gray-400 cursor-not-allowed' 
+                : 'bg-[#C19A4A] text-[#0B0F1B] hover:bg-[#d4af37]'
+            }`}
+          >
+            {isClosed ? 'Closed' : 'Apply'}
+          </button>
           <button onClick={onManage} className="text-gray-400 text-sm flex items-center gap-2"><Users size={14} /> Manage</button>
         </div>
       </div>

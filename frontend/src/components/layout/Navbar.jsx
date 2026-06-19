@@ -193,7 +193,11 @@ export default function Navbar() {
 
           {/* Prevent hydration mismatch by not rendering auth/wallet-dependent actions until after mount */}
           {isMounted && isLoggedIn && (
-            <button onClick={() => router.push('/message')} className="relative p-2 rounded-lg hover:bg-[#151925] transition-colors">
+            <button 
+              data-tour="notifications"
+              onClick={() => router.push('/message')} 
+              className="relative p-2 rounded-lg hover:bg-[#151925] transition-colors"
+            >
               <Bell size={20} className="text-[#C19A4A]" />
               {unreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">

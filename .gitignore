@@ -110,6 +110,7 @@ backend/server.pid
 frontend/AGENTS.md
 frontend/CLAUDE.md
 frontend/ANALYTICS_SETUP.md
+GHONSI_JOBS_TABLE.sql
 
 # Lock files
 package-lock.json
