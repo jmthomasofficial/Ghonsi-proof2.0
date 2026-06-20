@@ -229,12 +229,9 @@ function MiniThemAI() {
     setChatMessage('');
     setSendingMessage(true);
 
-    try {
-      if (!sessionToken) {
-        console.error("No auth token found in state, cannot authenticate with Edge Function.");
-      }
-
-      await chatWithAgent(
+   try {
+  await chatWithAgent(
+    
         agent.id,
         text,
         { profile, proofs, agent, domainQuestions },
