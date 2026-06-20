@@ -516,9 +516,9 @@ export const getClaudeResponse = async (
     // Only attach Authorization header when we have a hydrated authenticated user.
     // IMPORTANT: No auth-based branching beyond header inclusion. Never throw AUTH_REQUIRED.
     const headers = {
-      ...(shouldAttachAuthHeader(authState) && jwt && typeof jwt === 'string' && jwt.split('.').length === 3
-        ? { Authorization: `Bearer ${jwt}` }
-        : {}),
+  ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+    ? { Authorization: `Bearer ${jwt}` }
+    : {}),
       apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       'Content-Type': 'application/json'
     };
