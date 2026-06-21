@@ -464,13 +464,14 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     // 7. Call Claude via standard fetch (Paywall bypass)
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
-   const headers = {
-  ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
-    ? { Authorization: `Bearer ${jwt}` }
-    : {}),
-  apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  'Content-Type': 'application/json'
-};
+    const headers = {
+      ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+        ? { Authorization: `Bearer ${jwt}` }
+        : {}),
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+      'X-PAYMENT': 'true',
+    };
 
     const response = await fetch(claudeUrl, {
       method: 'POST',
@@ -484,15 +485,17 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
       }),
     });
 
+    // ─── ADD THESE MISSING LINES TO UNPACK THE RESPONSE ──────────────────
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Claude API error (${response.status}): ${errorText}`);
     }
 
     const result = await response.json();
-    const rawResponse = result.content[0].text;
+    const rawResponse = result?.content?.[0]?.text || '';
     const aiResponse = stripMarkdown(rawResponse);
-
+    // ─────────────────────────────────────────────────────────────────────
+    
     // 8. Save AI response to database
     await saveAgentMessage(userId, aiResponse, null, {
       model: 'claude-haiku-4-5-20251001',
