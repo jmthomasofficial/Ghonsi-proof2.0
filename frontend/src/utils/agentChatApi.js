@@ -464,14 +464,13 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     // 7. Call Claude via standard fetch (Paywall bypass)
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
-    const headers = {
-      ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
-        ? { Authorization: `Bearer ${jwt}` }
-        : {}),
-      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json',
-      'X-PAYMENT': 'true',
-    };
+   const headers = {
+  ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+    ? { Authorization: `Bearer ${jwt}` }
+    : {}),
+  apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  'Content-Type': 'application/json'
+};
 
     const response = await fetch(claudeUrl, {
       method: 'POST',
@@ -484,7 +483,7 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         messages: conversationHistory
       }),
     });
-    
+
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Claude API error (${response.status}): ${errorText}`);
