@@ -28,10 +28,10 @@ export function useSolanaPayment(type = 'request') {
 
     const amount = PAYMENT_AMOUNTS[type] ?? PAYMENT_AMOUNTS.request;
 
-    const [isPaying,       setIsPaying]       = useState(false);
-    const [error,          setError]          = useState(null);
-    const [lastSignature,  setLastSignature]  = useState(null);
-    const [usdtBalance,    setUsdtBalance]    = useState(null);
+    const [isPaying, setIsPaying] = useState(false);
+    const [error, setError] = useState(null);
+    const [lastSignature, setLastSignature] = useState(null);
+    const [usdtBalance, setUsdtBalance] = useState(null);
 
     // ── Fetch and cache USDT balance ─────────────────────────────────────────
 
@@ -73,8 +73,7 @@ export function useSolanaPayment(type = 'request') {
             // null means the token account doesn't exist yet
             if (bal === null) {
                 throw new Error(
-                    `No USDT token account found. ` +
-                    `Get test USDT from https://t.me/ghonsiproofhub`
+                    `No USDT token account found.`
                 );
             }
 
@@ -105,7 +104,7 @@ export function useSolanaPayment(type = 'request') {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    const clearError     = useCallback(() => setError(null),        []);
+    const clearError = useCallback(() => setError(null), []);
     const clearSignature = useCallback(() => setLastSignature(null), []);
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -124,8 +123,8 @@ export function useSolanaPayment(type = 'request') {
         amount,
         amountFormatted: formatUsdt(amount),
         // Derived
-        hasPaid:  !!lastSignature,
-        isReady:  connected && !!publicKey,
+        hasPaid: !!lastSignature,
+        isReady: connected && !!publicKey,
         noAccount: usdtBalance === null,
         insufficientBalance: usdtBalance !== null && usdtBalance < amount,
     };

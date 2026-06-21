@@ -67,6 +67,10 @@ function Upload() {
   const [duplicateMatches, setDuplicateMatches] = useState([]);
   const [pendingTransactionData, setPendingTransactionData] = useState(null);
 
+  // Upgrade mode file loading
+  const [isLoadingUpgradeFile, setIsLoadingUpgradeFile] = useState(false);
+  const [existingFileUrl, setExistingFileUrl] = useState(null); // fallback if fetch fails
+
   const [upgradeProofId] = useState(() => {
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('upgradeProofId');
@@ -416,6 +420,38 @@ function Upload() {
           if (proof.proof_type) {
             activeProofTypeRef.current = proof.proof_type;
             setShowInstructions(true);
+          }
+
+          // Fetch the existing file from IPFS and restore it into referenceFiles
+          const fileUrl = proof.files?.[0]?.file_url || proof.file_ipfs_url;
+          if (fileUrl) {
+            setExistingFileUrl(fileUrl);
+            setIsLoadingUpgradeFile(true);
+            try {
+              const response = await fetch(fileUrl);
+              if (!response.ok) throw new Error(`HTTP ${response.status}`);
+              const blob = await response.blob();
+
+              // Derive a filename from the URL or proof name
+              const urlParts = fileUrl.split('/');
+              const rawName = urlParts[urlParts.length - 1] || proof.proof_name || 'document';
+              // Ensure it has an extension — infer from blob type if missing
+              const hasExt = /\.[a-z0-9]{2,5}$/i.test(rawName);
+              const ext = !hasExt
+                ? (blob.type === 'application/pdf' ? '.pdf'
+                  : blob.type.startsWith('image/') ? `.${blob.type.split('/')[1]}`
+                    : '')
+                : '';
+              const fileName = hasExt ? rawName : `${rawName}${ext}`;
+
+              const file = new File([blob], fileName, { type: blob.type });
+              setReferenceFiles([file]);
+            } catch (fetchErr) {
+              console.warn('[upgrade] Could not fetch existing file (non-fatal):', fetchErr.message);
+              // existingFileUrl stays set — JSX will show a fallback link instead
+            } finally {
+              setIsLoadingUpgradeFile(false);
+            }
           }
         }
       } catch (err) {
@@ -1344,18 +1380,6 @@ function Upload() {
 
 
 
-        {/* Get test tokens link */}
-        <div className="mb-6 text-center">
-          <a
-            href="https://t.me/ghonsiproofhub"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[#C19A4A] hover:text-[#d9b563] text-sm font-semibold transition-colors underline"
-          >
-            Get test tokens
-          </a>
-        </div>
-
         {/* Desktop Two-Column Layout */}
         <div className="lg:grid lg:grid-cols-[1fr_400px] lg:gap-8">
           {/* Left Column - Form */}
@@ -1591,6 +1615,30 @@ function Upload() {
                   </div>
 
                   <AnimatePresence>
+                    {/* Upgrade mode: show spinner while fetching existing file */}
+                    {isLoadingUpgradeFile && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-3 mt-2 px-4 py-3 bg-[#1A1F2E] border border-[#C19A4A]/30 rounded-xl">
+                        <i className="fa-solid fa-spinner fa-spin text-[#C19A4A]"></i>
+                        <span className="text-sm text-gray-300">Loading existing document…</span>
+                      </motion.div>
+                    )}
+
+                    {/* Upgrade mode fallback: file fetch failed but we have the URL */}
+                    {!isLoadingUpgradeFile && referenceFiles.length === 0 && existingFileUrl && (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-between gap-3 mt-2 px-4 py-3 bg-[#1A1F2E] border border-yellow-500/30 rounded-xl">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <i className="fa-solid fa-triangle-exclamation text-yellow-400"></i>
+                          <div className="min-w-0">
+                            <p className="text-sm text-gray-300 truncate">Could not load file automatically</p>
+                            <p className="text-[11px] text-gray-500 mt-0.5">Please re-upload the document manually or open the original</p>
+                          </div>
+                        </div>
+                        <a href={existingFileUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[11px] text-[#C19A4A] border border-[#C19A4A]/30 px-3 py-1.5 rounded-lg hover:bg-[#C19A4A]/10 transition-colors whitespace-nowrap">
+                          Open file
+                        </a>
+                      </motion.div>
+                    )}
+
                     {referenceFiles.length > 0 && (
                       <motion.ul initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="space-y-2 mt-2">
                         {referenceFiles.map((file, idx) => (
@@ -1624,7 +1672,7 @@ function Upload() {
                             </div>
                             <button
                               type="button"
-                              onClick={() => setReferenceFiles([])}
+                              onClick={() => { setReferenceFiles([]); setExistingFileUrl(null); }}
                               className="w-8 h-8 flex items-center justify-center rounded-lg text-[#C19A4A] hover:bg-red-500/10 hover:text-red-400 transition-colors"
                             >
                               <X size={16} />
