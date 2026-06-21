@@ -169,7 +169,7 @@ export const getUserProofs = async (userId) => {
 export const getProof = async (proofId) => {
   const { data, error } = await supabase
     .from("proofs")
-    .select(`*, files(*), users(wallet_address, email)`)
+    .select(`*, files(*), users!proofs_user_id_fkey(wallet_address, email)`)
     .eq("id", proofId)
     .single();
 
@@ -255,7 +255,7 @@ export const updateProofStatus = async (proofId, status, verifierId = null) => {
 export const profileWithfileProofs = async () => {
   const { data: profile, error } = await supabase
     .from("profiles_with_proofs_files")
-    .select(`*, users(wallet_address)`);
+    .select(`*, users!proofs_user_id_fkey(wallet_address)`);
   if (error) throw error;
   return profile;
 };
