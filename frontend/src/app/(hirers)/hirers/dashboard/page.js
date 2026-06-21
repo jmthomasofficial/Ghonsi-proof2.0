@@ -126,7 +126,7 @@ const DashboardHirers = () => {
         setApplicants(applicantsData);
 
         // Calculate stats
-        const activeJobs = jobsData.filter(job => job.status === 'active').length;
+        const activeJobs = jobsData.filter(job => job.status === 'active' || job.status === 'published').length;
         const closedJobs = jobsData.filter(job => job.status === 'closed').length;
         const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
 
@@ -203,7 +203,7 @@ const DashboardHirers = () => {
 
   // Get applicant count for a job
   const getApplicantCount = (jobId) => {
-    return applicants.filter(app => app.job_id === jobId).length;
+    return applicants.filter(app => app.job_id === jobId || app.ghonsi_job_id === jobId).length;
   };
 
   // Handle application review
@@ -222,10 +222,14 @@ const DashboardHirers = () => {
       setClosingJob(jobId);
       console.log('🔒 Closing job:', jobId);
 
+      const user = await getCurrentUser();
+      if (!user) return;
+
       const { error } = await supabase
-        .from('jobs')
+        .from('ghonsi_jobs')
         .update({ status: 'closed' })
-        .eq('id', jobId);
+        .eq('id', jobId)
+        .eq('user_id', user.id);
 
       if (error) {
         console.error('❌ Error closing job:', error);
@@ -236,26 +240,22 @@ const DashboardHirers = () => {
       console.log('✅ Job closed successfully');
 
       // Refresh data
-      const user = await getCurrentUser();
-      if (user) {
-        const jobsData = await getHirerJobs(user.id);
-        setJobs(jobsData);
+      const jobsData = await getHirerJobs(user.id);
+      setJobs(jobsData);
 
-        const applicantsData = await getHirerApplicants(user.id);
-        setApplicants(applicantsData);
+      const applicantsData = await getHirerApplicants(user.id);
+      setApplicants(applicantsData);
 
-        // Recalculate stats
-        const activeJobs = jobsData.filter(job => job.status === 'active').length;
-        const closedJobs = jobsData.filter(job => job.status === 'closed').length;
-        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
-        const externalJobs = jobsData.length;
+      // Recalculate stats
+      const activeJobs = jobsData.filter(job => job.status === 'active' || job.status === 'published').length;
+      const closedJobs = jobsData.filter(job => job.status === 'closed').length;
+      const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
 
-        setStats([
-          { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
-          { label: 'Closed Jobs', value: closedJobs.toString(), icon: CheckCircle, color: '#C19A4A' },
-          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
-        ]);
-      }
+      setStats([
+        { label: 'Active Jobs', value: activeJobs.toString(), icon: Briefcase, color: '#C19A4A' },
+        { label: 'Closed Jobs', value: closedJobs.toString(), icon: CheckCircle, color: '#C19A4A' },
+        { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
+      ]);
 
       alert('Job closed successfully!');
     } catch (error) {
@@ -516,7 +516,7 @@ const DashboardHirers = () => {
                     <Briefcase className="w-12 h-12 text-white/20 mx-auto mb-3" />
                     <p className="text-white/60 text-sm mb-4">No active jobs yet</p>
                     <button 
-                      onClick={() => router.push('/hirers/request')}
+                      onClick={() => router.push('/hirers/post-job')}
                       className="bg-[#C19A4A] hover:bg-[#A8863D] text-black text-sm font-semibold px-6 py-2.5 rounded-lg transition-all inline-flex items-center gap-2"
                     >
                       <Plus className="w-4 h-4" />
@@ -875,6 +875,74 @@ const DashboardHirers = () => {
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
+                            {applicant.status === 'pending' && (
+                              <>
+                                <button 
+                                  onClick={async () => {
+                                    try {
+                                      const { error } = await supabase
+                                        .from('job_applications')
+                                        .update({ status: 'rejected' })
+                                        .eq('id', applicant.id);
+                                      
+                                      if (error) throw error;
+                                      
+                                      const user = await getCurrentUser();
+                                      if (user) {
+                                        const applicantsData = await getHirerApplicants(user.id);
+                                        setApplicants(applicantsData);
+                                        
+                                        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
+                                        setStats(prev => [
+                                          prev[0],
+                                          prev[1],
+                                          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
+                                        ]);
+                                      }
+                                    } catch (error) {
+                                      console.error('Error rejecting application:', error);
+                                      alert('Failed to reject application');
+                                    }
+                                  }}
+                                  className="bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-400 text-xs font-medium px-3 py-1.5 rounded-lg transition-all flex items-center gap-1"
+                                >
+                                  <XCircle className="w-3 h-3" />
+                                  Reject
+                                </button>
+                                <button 
+                                  onClick={async () => {
+                                    try {
+                                      const { error } = await supabase
+                                        .from('job_applications')
+                                        .update({ status: 'accepted' })
+                                        .eq('id', applicant.id);
+                                      
+                                      if (error) throw error;
+                                      
+                                      const user = await getCurrentUser();
+                                      if (user) {
+                                        const applicantsData = await getHirerApplicants(user.id);
+                                        setApplicants(applicantsData);
+                                        
+                                        const acceptedApplicants = applicantsData.filter(app => app.status === 'accepted').length;
+                                        setStats(prev => [
+                                          prev[0],
+                                          prev[1],
+                                          { label: 'Accepted Applicants', value: acceptedApplicants.toString(), icon: Users, color: '#C19A4A' }
+                                        ]);
+                                      }
+                                    } catch (error) {
+                                      console.error('Error accepting application:', error);
+                                      alert('Failed to accept application');
+                                    }
+                                  }}
+                                  className="bg-[#C19A4A]/10 border border-[#C19A4A]/30 hover:bg-[#C19A4A]/20 text-[#C19A4A] text-xs font-medium px-3 py-1.5 rounded-lg transition-all flex items-center gap-1"
+                                >
+                                  <CheckCircle className="w-3 h-3" />
+                                  Accept
+                                </button>
+                              </>
+                            )}
                             <button 
                               onClick={() => router.push(`/hirers/request?id=${applicant.user_id}`)}
                               className="bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all"

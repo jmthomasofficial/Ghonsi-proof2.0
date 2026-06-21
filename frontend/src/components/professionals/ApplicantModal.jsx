@@ -33,7 +33,7 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
   };
 
   const loadApplicants = async () => {
-    const list = await getApplicants(job.id);
+    const list = await getApplicants(job.id, job.is_ghonsi_job);
     setApplicants(Array.isArray(list) ? list : []);
   };
 
@@ -41,10 +41,11 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const result = await applyToJob(job.id, { resume, coverLetter, proposal });
+      const result = await applyToJob(job.id, { resume, coverLetter, proposal }, job.is_ghonsi_job);
       console.log('✅ Job application successful!', {
         jobId: job.id,
         jobTitle: job.title,
+        isGhonsiJob: job.is_ghonsi_job,
         applicantName: userName,
         applicantEmail: userEmail,
         applicationData: result,
@@ -75,10 +76,11 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
     setSubmitting(true);
     try {
       const userPortfolio = localStorage.getItem('userPortfolio') || '';
-      const result = await applyToJob(job.id, { profile: userPortfolio, coverLetter: 'Applied with portfolio' });
+      const result = await applyToJob(job.id, { profile: userPortfolio, coverLetter: 'Applied with portfolio' }, job.is_ghonsi_job);
       console.log('✅ Job application with portfolio successful!', {
         jobId: job.id,
         jobTitle: job.title,
+        isGhonsiJob: job.is_ghonsi_job,
         applicantName: userName,
         applicantEmail: userEmail,
         applicationData: result,

@@ -9,7 +9,7 @@ import {
   RefreshCw, DollarSign, TrendingUp, Filter, Download,
   ChevronRight, ArrowLeft, Check, Ban, Flag, Mail,
   ArrowUpAZ, ArrowDownAZ, ArrowUp01, ArrowDown01,
-  Send, CheckSquare, Square, Users2,
+  Send, CheckSquare, Square, Users2, XOctagon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -154,7 +154,11 @@ export default function AdminDashboard() {
   const [selectedUser,      setSelectedUser]      = useState(null);
   const [selectedProofData, setSelectedProofData] = useState(null);
   const [selectedTicket,    setSelectedTicket]    = useState(null);
+  const [selectedJob,       setSelectedJob]       = useState(null);
+  const [selectedJobHirer,  setSelectedJobHirer]  = useState(null);
   const [showJobForm,       setShowJobForm]       = useState(false);
+  const [showJobTypeModal,  setShowJobTypeModal]  = useState(false);
+  const [jobTableType,      setJobTableType]      = useState(''); // 'ghonsi' or 'external'
   const [editingJob,        setEditingJob]        = useState(null);
   const [creditUser,        setCreditUser]        = useState(null);
   const [creditAmount,      setCreditAmount]      = useState('');
@@ -173,6 +177,7 @@ export default function AdminDashboard() {
     title:'', description:'', requirements:'', domain:'',
     budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false,
   });
+  const [jobCurrency, setJobCurrency] = useState('$');
 
   // ── Bulk email ────────────────────────────────────────────────────────────
   const [emailSegment,   setEmailSegment]   = useState('all');
@@ -198,23 +203,44 @@ export default function AdminDashboard() {
   const fetchAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [profilesRes, proofsRes, messagesRes, jobsRes, hirerProfilesRes] = await Promise.all([
+      const [profilesRes, proofsRes, messagesRes, jobsRes, externalJobsRes, hirerProfilesRes, applicationsRes] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('proofs').select('*'),
         supabase.from('messages').select('*').order('created_at', { ascending: false }),
-        supabase.from('ghonsi_jobs').select('*').order('posted_at', { ascending: false }),
+        supabase.from('ghonsi_jobs').select('*'),
+        supabase.from('external_jobs').select('*'),
         supabase.from('hirer_profiles').select('*'),
+        supabase.from('job_applications').select('*'),
       ]);
 
-      const profilesData     = profilesRes.data     || [];
-      const proofsData       = proofsRes.data       || [];
-      const messagesData     = messagesRes.data      || [];
-      const jobsData         = jobsRes.data          || [];
-      const hirerProfilesData= hirerProfilesRes.data || [];
+      const profilesData      = profilesRes.data      || [];
+      const proofsData        = proofsRes.data        || [];
+      const messagesData      = messagesRes.data       || [];
+      const jobsData          = jobsRes.data           || [];
+      const externalJobsData  = externalJobsRes.data   || [];
+      const hirerProfilesData = hirerProfilesRes.data  || [];
+      const applicationsData  = applicationsRes.data   || [];
+
+      // Add applicant count to jobs based on job_applications table
+      const jobsWithCounts = jobsData.map(job => ({
+        ...job,
+        applicantCount: applicationsData.filter(app => app.ghonsi_job_id === job.id).length
+      }));
+      
+      const externalJobsWithCounts = externalJobsData.map(job => ({
+        ...job,
+        applicantCount: applicationsData.filter(app => app.job_id === job.id).length
+      }));
+
+      const allJobs = [...jobsWithCounts, ...externalJobsWithCounts].sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return new Date(b.posted_at) - new Date(a.posted_at);
+      });
 
       setHirerProfiles(hirerProfilesData);
       setMessages(messagesData);
-      setJobs(jobsData);
+      setJobs(allJobs);
       setProofs(proofsData);
 
       const formattedUsers = profilesData.map(profile => {
@@ -263,7 +289,7 @@ export default function AdminDashboard() {
         hirers:      hirerProfilesData.length,
         totalProofs: proofsData.length,
         openTickets: messagesData.filter(m => !m.resolved).length,
-        activeJobs:  jobsData.filter(j => j.status === 'published').length,
+        activeJobs:  allJobs.filter(j => j.status === 'published' || j.status === 'active').length,
       });
     } catch (err) {
       console.error('Admin fetch error:', err);
@@ -314,15 +340,39 @@ export default function AdminDashboard() {
   };
 
   // ─── Job actions ──────────────────────────────────────────────────────────
+  const handleJobTypeSelection = (type) => {
+    setJobTableType(type);
+    setShowJobTypeModal(false);
+    setShowJobForm(true);
+  };
+
+  const formatBudget = (value) => {
+    const num = value.replace(/,/g, '');
+    if (!num) return '';
+    return num.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  };
+
+  const handleBudgetChange = (field, value) => {
+    const numValue = value.replace(/[^0-9]/g, '');
+    setJobForm({ ...jobForm, [field]: formatBudget(numValue) });
+  };
+
   const handleJobSubmit = async () => {
     if (!jobForm.title) return;
-    const payload = { ...jobForm, posted_at: new Date().toISOString() };
+    const payload = { 
+      ...jobForm, 
+      budget_min: jobForm.budget_min ? `${jobCurrency}${jobForm.budget_min}` : '',
+      budget_max: jobForm.budget_max ? `${jobCurrency}${jobForm.budget_max}` : '',
+      posted_at: new Date().toISOString() 
+    };
+    const tableName = jobTableType === 'ghonsi' ? 'ghonsi_jobs' : 'external_jobs';
+    
     if (editingJob) {
-      await supabase.from('ghonsi_jobs').update(payload).eq('id', editingJob.id);
+      await supabase.from(tableName).update(payload).eq('id', editingJob.id);
     } else {
-      await supabase.from('ghonsi_jobs').insert([payload]);
+      await supabase.from(tableName).insert([payload]);
     }
-    setShowJobForm(false); setEditingJob(null);
+    setShowJobForm(false); setEditingJob(null); setJobTableType(''); setJobCurrency('$');
     setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false });
     fetchAllData();
   };
@@ -341,6 +391,25 @@ export default function AdminDashboard() {
     if (!confirm('Delete this job post?')) return;
     await supabase.from('ghonsi_jobs').delete().eq('id', jobId);
     setJobs(prev => prev.filter(j => j.id !== jobId));
+  };
+
+  const handleCloseJob = async (jobId) => {
+    await supabase.from('ghonsi_jobs').update({ status: 'closed' }).eq('id', jobId);
+    setJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: 'closed' } : j));
+  };
+
+  const handleViewJobDetails = async (job) => {
+    setSelectedJob(job);
+    if (job.user_id) {
+      const { data: hirerProfile } = await supabase
+        .from('hirer_profiles')
+        .select('*')
+        .eq('user_id', job.user_id)
+        .single();
+      setSelectedJobHirer(hirerProfile);
+    } else {
+      setSelectedJobHirer(null);
+    }
   };
 
   // ─── Proof detail ─────────────────────────────────────────────────────────
@@ -1025,7 +1094,7 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
               className="flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg bg-green-500/10 text-green-400 border border-green-500/30">
               <Download size={14}/> CSV
             </button>
-            <button onClick={() => { setShowJobForm(true); setEditingJob(null); }}
+            <button onClick={() => setShowJobTypeModal(true)}
               className="flex items-center gap-2 px-4 py-2 bg-[#C19A4A] text-black rounded-lg text-sm font-semibold hover:bg-[#D4A854]">
               <Plus size={16}/> New Post
             </button>
@@ -1036,7 +1105,7 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
         {jobs.length === 0 ? (
           <div className="text-center py-12 text-gray-400"><Briefcase size={40} className="mx-auto mb-3 opacity-30"/><p>No job posts yet.</p></div>
         ) : jobs.map((job, i) => (
-          <div key={i} className={`bg-[#1A2332] rounded-xl border p-4 ${job.pinned ? 'border-[#C19A4A]/50' : 'border-gray-700/50'}`}>
+          <div key={i} className={`bg-[#1A2332] rounded-xl border p-4 ${job.pinned ? 'border-[#C19A4A]/50' : 'border-gray-700/50'} cursor-pointer hover:border-[#C19A4A]/70 transition-all`} onClick={() => handleViewJobDetails(job)}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -1049,14 +1118,15 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
                 <div className="flex gap-4 text-xs text-gray-500">
                   {(job.budget_min||job.budget_max) && <span>Budget: ${job.budget_min}–${job.budget_max}</span>}
                   {job.deadline && <span>Deadline: {new Date(job.deadline).toLocaleDateString()}</span>}
-                  <span>Applicants: {(job.applicants||[]).length}</span>
+                  <span>Applicants: {job.applicantCount || 0}</span>
                 </div>
               </div>
-              <div className="flex flex-col gap-1 shrink-0">
-                <button onClick={() => { setEditingJob(job); setJobForm({...job}); setShowJobForm(true); }} className="p-1.5 rounded bg-blue-500/10 text-blue-400 hover:bg-blue-500/20"><Edit size={13}/></button>
-                <button onClick={() => handleJobPin(job.id, !job.pinned)} className={`p-1.5 rounded ${job.pinned ? 'bg-[#C19A4A]/20 text-[#C19A4A]' : 'bg-gray-500/10 text-gray-400'}`}><Pin size={13}/></button>
-                <button onClick={() => handleJobStatus(job.id, job.status==='published'?'unpublished':'published')} className="p-1.5 rounded bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20">{job.status==='published'?<Archive size={13}/>:<Check size={13}/>}</button>
-                <button onClick={() => handleDeleteJob(job.id)} className="p-1.5 rounded bg-red-500/10 text-red-400 hover:bg-red-500/20"><Trash2 size={13}/></button>
+              <div className="flex flex-col gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => { setEditingJob(job); setJobForm({...job}); setShowJobForm(true); }} className="p-1.5 rounded bg-blue-500/10 text-blue-400 hover:bg-blue-500/20" title="Edit"><Edit size={13}/></button>
+                <button onClick={() => handleJobPin(job.id, !job.pinned)} className={`p-1.5 rounded ${job.pinned ? 'bg-[#C19A4A]/20 text-[#C19A4A]' : 'bg-gray-500/10 text-gray-400'}`} title="Pin"><Pin size={13}/></button>
+                <button onClick={() => handleJobStatus(job.id, job.status==='published'?'unpublished':'published')} className="p-1.5 rounded bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20" title="Archive">{job.status==='published'?<Archive size={13}/>:<Check size={13}/>}</button>
+                <button onClick={() => handleCloseJob(job.id)} className="p-1.5 rounded bg-orange-500/10 text-orange-400 hover:bg-orange-500/20" title="Close Job"><XOctagon size={13}/></button>
+                <button onClick={() => handleDeleteJob(job.id)} className="p-1.5 rounded bg-red-500/10 text-red-400 hover:bg-red-500/20" title="Delete"><Trash2 size={13}/></button>
               </div>
             </div>
           </div>
@@ -1319,6 +1389,52 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
         </div>
       )}
 
+      {/* ── Job Type Selection Modal ── */}
+      {showJobTypeModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowJobTypeModal(false)}>
+          <div className="bg-[#0D1526] rounded-2xl w-full max-w-md border border-gray-700 p-6" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-5">
+              <h2 className="text-lg font-bold text-white">Choose Job Type</h2>
+              <button onClick={() => setShowJobTypeModal(false)} className="text-gray-400 hover:text-white">
+                <X size={20}/>
+              </button>
+            </div>
+            <p className="text-sm text-gray-400 mb-6">Select where this job should be posted:</p>
+            <div className="grid grid-cols-1 gap-3">
+              <button
+                onClick={() => handleJobTypeSelection('ghonsi')}
+                className="w-full p-4 rounded-xl border-2 border-[#C19A4A] bg-[#C19A4A]/10 hover:bg-[#C19A4A]/20 transition-all text-left"
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-10 h-10 rounded-lg bg-[#C19A4A]/20 flex items-center justify-center">
+                    <Briefcase size={20} className="text-[#C19A4A]" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">Ghonsi Jobs</h3>
+                </div>
+                <p className="text-xs text-gray-400 ml-[52px]">
+                  Admin-curated jobs posted by Ghonsi. These are featured positions.
+                </p>
+              </button>
+              
+              <button
+                onClick={() => handleJobTypeSelection('external')}
+                className="w-full p-4 rounded-xl border-2 border-gray-700 bg-[#1A2332] hover:border-[#C19A4A]/50 hover:bg-[#1A2332]/80 transition-all text-left"
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-10 h-10 rounded-lg bg-blue-500/20 flex items-center justify-center">
+                    <Briefcase size={20} className="text-blue-400" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">External Jobs</h3>
+                </div>
+                <p className="text-xs text-gray-400 ml-[52px]">
+                  Jobs posted by hirers on the platform. These appear in regular listings.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Job Form Modal ── */}
       {showJobForm && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowJobForm(false)}>
@@ -1330,9 +1446,27 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
               ))}
               <div className="sm:col-span-2"><label className="block text-xs text-gray-400 mb-1.5">Description</label><textarea value={jobForm.description} onChange={e => setJobForm({...jobForm,description:e.target.value})} rows={3} placeholder="Job description..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/></div>
               <div className="sm:col-span-2"><label className="block text-xs text-gray-400 mb-1.5">Requirements</label><textarea value={jobForm.requirements} onChange={e => setJobForm({...jobForm,requirements:e.target.value})} rows={3} placeholder="Requirements..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/></div>
-              {[{label:'Min Budget ($)',key:'budget_min',placeholder:'500'},{label:'Max Budget ($)',key:'budget_max',placeholder:'2000'}].map(({label,key,placeholder}) => (
-                <div key={key}><label className="block text-xs text-gray-400 mb-1.5">{label}</label><input type="number" value={jobForm[key]} onChange={e => setJobForm({...jobForm,[key]:e.target.value})} placeholder={placeholder} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/></div>
-              ))}
+              
+              <div>
+                <label className="block text-xs text-gray-400 mb-1.5">Min Budget</label>
+                <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
+                  <select value={jobCurrency} onChange={e => setJobCurrency(e.target.value)} className="bg-transparent border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] outline-none font-semibold text-sm">
+                    <option value="$">$</option>
+                    <option value="₦">₦</option>
+                  </select>
+                  <input value={jobForm.budget_min} onChange={e => handleBudgetChange('budget_min', e.target.value)} placeholder="500" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-xs text-gray-400 mb-1.5">Max Budget</label>
+                <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
+                  <div className="border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] font-semibold text-sm">
+                    {jobCurrency}
+                  </div>
+                  <input value={jobForm.budget_max} onChange={e => handleBudgetChange('budget_max', e.target.value)} placeholder="2000" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
+                </div>
+              </div>
               <div><label className="block text-xs text-gray-400 mb-1.5">Deadline</label><input type="date" value={jobForm.deadline} onChange={e => setJobForm({...jobForm,deadline:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/></div>
               <div><label className="block text-xs text-gray-400 mb-1.5">Status</label><select value={jobForm.status} onChange={e => setJobForm({...jobForm,status:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Archived</option></select></div>
               <div className="sm:col-span-2 flex items-center gap-3"><input type="checkbox" id="pinned" checked={jobForm.pinned} onChange={e => setJobForm({...jobForm,pinned:e.target.checked})} className="w-4 h-4 accent-[#C19A4A]"/><label htmlFor="pinned" className="text-sm text-gray-300">Pin above organic listings</label></div>
@@ -1358,6 +1492,95 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
               <div className="bg-[#1A2332] rounded-xl p-3 mb-4"><p className="text-xs text-gray-400 mb-1">On-chain Transaction</p><a href={`https://solscan.io/tx/${selectedProofData.txHash}?cluster=devnet`} target="_blank" rel="noopener noreferrer" className="text-xs text-[#C19A4A] hover:underline font-mono break-all">{selectedProofData.txHash}</a></div>
             )}
             <div className="bg-[#1A2332] rounded-xl overflow-hidden"><div className="overflow-x-auto"><table className="w-full"><thead><tr className="border-b border-gray-700">{['Event','Type','Timestamp','Status'].map(h => <th key={h} className="text-left py-2 px-3 text-xs text-gray-400 uppercase">{h}</th>)}</tr></thead><tbody>{selectedProofData.fields.map((f,i) => (<tr key={i} className="border-b border-gray-800/50"><td className="py-2.5 px-3 text-xs text-gray-300">{f.eventType}</td><td className="py-2.5 px-3 text-xs text-gray-400">{f.proofType}</td><td className="py-2.5 px-3 text-xs text-gray-500">{f.timestamp}</td><td className="py-2.5 px-3">{f.status==='successful'&&<span className="text-green-400 text-xs flex items-center gap-1"><CheckCircle size={12}/>OK</span>}{f.status==='pending'&&<span className="text-yellow-400 text-xs flex items-center gap-1"><Clock size={12}/>Pending</span>}{f.status==='failed'&&<span className="text-red-400 text-xs flex items-center gap-1"><XCircle size={12}/>Failed</span>}</td></tr>))}</tbody></table></div></div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Job Detail Modal with Hirer Profile ── */}
+      {selectedJob && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setSelectedJob(null)}>
+          <div className="bg-[#0D1526] rounded-2xl w-full max-w-3xl border border-gray-700 p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-start mb-5">
+              <div>
+                <h2 className="text-xl font-bold text-white">{selectedJob.title}</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={statusBadge(selectedJob.status||'published')}>{selectedJob.status||'published'}</span>
+                  {selectedJob.domain && <span className="text-xs text-gray-400 bg-gray-800 px-2 py-0.5 rounded">{selectedJob.domain}</span>}
+                </div>
+              </div>
+              <button onClick={() => setSelectedJob(null)} className="text-gray-400 hover:text-white"><X size={22}/></button>
+            </div>
+
+            {/* Job Details */}
+            <div className="bg-[#1A2332] rounded-xl p-4 mb-4">
+              <h3 className="text-sm font-semibold text-[#C19A4A] mb-3">Job Details</h3>
+              <div className="space-y-2">
+                {selectedJob.description && <div><p className="text-xs text-gray-400">Description</p><p className="text-sm text-white">{selectedJob.description}</p></div>}
+                {selectedJob.requirements && <div><p className="text-xs text-gray-400 mt-2">Requirements</p><p className="text-sm text-white">{selectedJob.requirements}</p></div>}
+                <div className="grid grid-cols-2 gap-3 mt-3">
+                  {(selectedJob.budget_min || selectedJob.budget_max) && <div><p className="text-xs text-gray-400">Budget</p><p className="text-sm text-white">${selectedJob.budget_min} - ${selectedJob.budget_max}</p></div>}
+                  {selectedJob.deadline && <div><p className="text-xs text-gray-400">Deadline</p><p className="text-sm text-white">{new Date(selectedJob.deadline).toLocaleDateString()}</p></div>}
+                  <div><p className="text-xs text-gray-400">Applicants</p><p className="text-sm text-white">{selectedJob.applicantCount || 0}</p></div>
+                  <div><p className="text-xs text-gray-400">Pinned</p><p className="text-sm text-white">{selectedJob.pinned ? 'Yes' : 'No'}</p></div>
+                </div>
+              </div>
+            </div>
+
+            {/* Hirer Profile */}
+            {selectedJobHirer && (
+              <div className="bg-[#1A2332] rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-[#C19A4A] mb-3">Posted By</h3>
+                <div className="flex items-start gap-4 mb-4">
+                  {selectedJobHirer.company_logo_url ? (
+                    <img src={selectedJobHirer.company_logo_url} alt={selectedJobHirer.company_name} className="w-16 h-16 rounded-lg object-cover border border-gray-700" />
+                  ) : (
+                    <div className="w-16 h-16 rounded-lg bg-[#C19A4A]/10 flex items-center justify-center text-[#C19A4A] font-bold text-xl border border-gray-700">
+                      {selectedJobHirer.company_name?.substring(0, 2).toUpperCase() || 'CO'}
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <h4 className="text-base font-bold text-white">{selectedJobHirer.company_name || 'Company'}</h4>
+                    {selectedJobHirer.company_size && <p className="text-xs text-gray-400">{selectedJobHirer.company_size}</p>}
+                    {selectedJobHirer.location && <p className="text-xs text-gray-400">{selectedJobHirer.location}</p>}
+                    {selectedJobHirer.website && <a href={selectedJobHirer.website} target="_blank" rel="noopener noreferrer" className="text-xs text-[#C19A4A] hover:underline">{selectedJobHirer.website}</a>}
+                  </div>
+                  {selectedJobHirer.kyc_verified && (
+                    <div className="px-2 py-1 bg-green-500/10 border border-green-500/30 rounded text-xs text-green-400">✓ KYC Verified</div>
+                  )}
+                </div>
+                {selectedJobHirer.description && (
+                  <div className="mb-3">
+                    <p className="text-xs text-gray-400 mb-1">About Company</p>
+                    <p className="text-sm text-gray-300">{selectedJobHirer.description}</p>
+                  </div>
+                )}
+                {selectedJobHirer.skills && selectedJobHirer.skills.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-xs text-gray-400 mb-2">Looking for Skills</p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedJobHirer.skills.map((skill, idx) => (
+                        <span key={idx} className="px-2 py-1 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded text-xs text-[#C19A4A]">{skill}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {selectedJobHirer.engagement_types && selectedJobHirer.engagement_types.length > 0 && (
+                  <div>
+                    <p className="text-xs text-gray-400 mb-2">Engagement Types</p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedJobHirer.engagement_types.map((type, idx) => (
+                        <span key={idx} className="px-2 py-1 bg-blue-500/10 border border-blue-500/30 rounded text-xs text-blue-400">{type}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            {!selectedJobHirer && selectedJob.user_id && (
+              <div className="bg-[#1A2332] rounded-xl p-4 text-center text-gray-400 text-sm">
+                No hirer profile found for this job
+              </div>
+            )}
           </div>
         </div>
       )}

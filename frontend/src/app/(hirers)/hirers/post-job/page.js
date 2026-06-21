@@ -55,7 +55,7 @@ function PostJobPage() {
       }
 
       const { error: insertError } = await supabase
-        .from('jobs')
+        .from('ghonsi_jobs')
         .insert([
           {
             user_id: user.id,

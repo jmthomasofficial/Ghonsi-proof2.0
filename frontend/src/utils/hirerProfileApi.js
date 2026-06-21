@@ -88,17 +88,33 @@ export const hirerProfileExists = async (userId) => {
  */
 export const getHirerJobs = async (userId) => {
   try {
-    const { data, error } = await supabase
-      .from('jobs')
+    // Fetch from external_jobs
+    const { data: externalJobs, error: extError } = await supabase
+      .from('external_jobs')
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('posted_at', { ascending: false });
 
-    if (error) {
-      console.warn('jobs table error:', error.message);
-      return [];
+    if (extError) {
+      console.warn('external_jobs table error:', extError.message);
     }
-    return data || [];
+    
+    // Fetch from ghonsi_jobs (if hirer is also admin)
+    const { data: ghonsiJobs, error: ghonsiError } = await supabase
+      .from('ghonsi_jobs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('posted_at', { ascending: false });
+
+    if (ghonsiError) {
+      console.warn('ghonsi_jobs table error:', ghonsiError.message);
+    }
+    
+    // Combine and sort by posted_at
+    const allJobs = [...(externalJobs || []), ...(ghonsiJobs || [])];
+    allJobs.sort((a, b) => new Date(b.posted_at || b.created_at) - new Date(a.posted_at || a.created_at));
+    
+    return allJobs;
   } catch (err) {
     console.warn('Error fetching jobs:', err);
     return [];
@@ -112,54 +128,96 @@ export const getHirerApplicants = async (userId) => {
   try {
     console.log('🔍 Fetching applicants for hirer:', userId);
     
-    // First, get all jobs for this hirer
-    const { data: hirerJobs, error: jobsError } = await supabase
-      .from('jobs')
+    // Get external jobs (hirer-posted jobs)
+    const { data: externalJobs, error: extJobsError } = await supabase
+      .from('external_jobs')
       .select('id, title')
       .eq('user_id', userId);
     
-    if (jobsError) {
-      console.error('❌ Error fetching hirer jobs:', jobsError);
-      return [];
+    if (extJobsError) {
+      console.error('❌ Error fetching external jobs:', extJobsError);
     }
     
-    console.log('✅ Hirer jobs found:', hirerJobs?.length || 0, hirerJobs);
+    // Get ghonsi jobs (if hirer is also admin)
+    const { data: ghonsiJobs, error: ghonsiJobsError } = await supabase
+      .from('ghonsi_jobs')
+      .select('id, title')
+      .eq('user_id', userId);
     
-    if (!hirerJobs || hirerJobs.length === 0) {
+    if (ghonsiJobsError) {
+      console.error('❌ Error fetching ghonsi jobs:', ghonsiJobsError);
+    }
+    
+    const externalJobIds = externalJobs?.map(job => job.id) || [];
+    const ghonsiJobIds = ghonsiJobs?.map(job => job.id) || [];
+    
+    console.log('✅ External jobs:', externalJobIds.length, 'Ghonsi jobs:', ghonsiJobIds.length);
+    
+    if (externalJobIds.length === 0 && ghonsiJobIds.length === 0) {
       console.log('⚠️ No jobs found for hirer');
       return [];
     }
     
-    const jobIds = hirerJobs.map(job => job.id);
-    console.log('📋 Job IDs:', jobIds);
+    // Fetch applications for external jobs
+    let externalApplications = [];
+    if (externalJobIds.length > 0) {
+      const { data, error } = await supabase
+        .from('job_applications')
+        .select('*')
+        .in('job_id', externalJobIds)
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        console.error('❌ Error fetching external job applications:', error);
+      } else {
+        externalApplications = data || [];
+      }
+    }
     
-    // Fetch applications for these jobs
-    const { data: applications, error: appsError } = await supabase
-      .from('job_applications')
-      .select('*')
-      .in('job_id', jobIds)
-      .order('created_at', { ascending: false });
+    // Fetch applications for ghonsi jobs
+    let ghonsiApplications = [];
+    if (ghonsiJobIds.length > 0) {
+      const { data, error } = await supabase
+        .from('job_applications')
+        .select('*')
+        .in('ghonsi_job_id', ghonsiJobIds)
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        console.error('❌ Error fetching ghonsi job applications:', error);
+      } else {
+        ghonsiApplications = data || [];
+      }
+    }
     
-    if (appsError) {
-      console.error('❌ Error fetching applications:', appsError);
+    const allApplications = [...externalApplications, ...ghonsiApplications];
+    console.log('✅ Total applications found:', allApplications.length);
+    
+    if (allApplications.length === 0) {
       return [];
     }
     
-    console.log('✅ Raw applications found:', applications?.length || 0, applications);
-    
-    if (!applications || applications.length === 0) {
-      return [];
-    }
-    
-    // Manually fetch job details and profile details for each application
+    // Enrich applications with job and profile details
     const enrichedApplications = await Promise.all(
-      applications.map(async (app) => {
-        // Fetch job details
-        const { data: job } = await supabase
-          .from('jobs')
-          .select('id, title, company, location, type')
-          .eq('id', app.job_id)
-          .single();
+      allApplications.map(async (app) => {
+        let job = null;
+        
+        // Fetch job details based on which field is populated
+        if (app.job_id) {
+          const { data } = await supabase
+            .from('external_jobs')
+            .select('id, title, company, location, type')
+            .eq('id', app.job_id)
+            .single();
+          job = data;
+        } else if (app.ghonsi_job_id) {
+          const { data } = await supabase
+            .from('ghonsi_jobs')
+            .select('id, title, company, location, type')
+            .eq('id', app.ghonsi_job_id)
+            .single();
+          job = data;
+        }
         
         // Fetch profile details
         const { data: profile } = await supabase
@@ -176,10 +234,11 @@ export const getHirerApplicants = async (userId) => {
       })
     );
     
-    console.log('✅ Enriched applications:', enrichedApplications?.length || 0);
-    console.log('📄 Applications data:', enrichedApplications);
+    // Sort by created_at descending
+    enrichedApplications.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     
-    return enrichedApplications || [];
+    console.log('✅ Enriched applications:', enrichedApplications.length);
+    return enrichedApplications;
   } catch (err) {
     console.error('❌ Error in getHirerApplicants:', err);
     return [];

@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 export async function fetchJobs() {
   try {
     const { data, error } = await supabase
-      .from('jobs')
+      .from('external_jobs')
       .select('*')
       .eq('status', 'active')
       .order('created_at', { ascending: false });
@@ -26,7 +26,7 @@ export async function createJob(job) {
     if (!user) throw new Error('User not authenticated');
 
     const { data, error } = await supabase
-      .from('jobs')
+      .from('external_jobs')
       .insert([{
         user_id: user.id,
         title: job.title,
@@ -51,22 +51,30 @@ export async function createJob(job) {
   }
 }
 
-export async function applyToJob(jobId, applicant) {
+export async function applyToJob(jobId, applicant, isGhonsiJob = false) {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('User not authenticated');
 
+    const applicationData = {
+      user_id: user.id,
+      status: 'pending',
+      cover_letter: applicant.coverLetter || null,
+      resume: applicant.resume || null,
+      proposal: applicant.proposal || null,
+      profile: applicant.profile || null
+    };
+
+    // Apply to the appropriate job table
+    if (isGhonsiJob) {
+      applicationData.ghonsi_job_id = jobId;
+    } else {
+      applicationData.job_id = jobId;
+    }
+
     const { data, error } = await supabase
       .from('job_applications')
-      .insert([{
-        job_id: jobId,
-        user_id: user.id,
-        status: 'pending',
-        cover_letter: applicant.coverLetter || null,
-        resume: applicant.resume || null,
-        proposal: applicant.proposal || null,
-        profile: applicant.profile || null
-      }])
+      .insert([applicationData])
       .select()
       .single();
 
@@ -78,16 +86,22 @@ export async function applyToJob(jobId, applicant) {
   }
 }
 
-export async function getApplicants(jobId) {
+export async function getApplicants(jobId, isGhonsiJob = false) {
   try {
-    const { data, error } = await supabase
+    let query = supabase
       .from('job_applications')
       .select(`
         *,
         profiles(display_name, profession, avatar_url, social_links)
-      `)
-      .eq('job_id', jobId)
-      .order('created_at', { ascending: false });
+      `);
+
+    if (isGhonsiJob) {
+      query = query.eq('ghonsi_job_id', jobId);
+    } else {
+      query = query.eq('job_id', jobId);
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
 
     if (error) throw error;
     return data || [];
@@ -119,7 +133,7 @@ export async function aiMatch(jobId) {
   try {
     // Get job details
     const { data: job, error: jobError } = await supabase
-      .from('jobs')
+      .from('external_jobs')
       .select('*')
       .eq('id', jobId)
       .single();

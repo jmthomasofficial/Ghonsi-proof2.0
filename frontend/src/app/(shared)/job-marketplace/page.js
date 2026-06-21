@@ -10,37 +10,66 @@ const JobMarketplace = () => {
     { icon: Briefcase, label: 'Active Jobs', value: '0', color: 'text-blue-400' },
     { icon: TrendingUp, label: 'Closed Jobs', value: '0', color: 'text-green-400' },
     { icon: Building2, label: 'Ghonsi Jobs', value: '0', color: 'text-purple-400' },
-    { icon: Users, label: 'External Jobs', value: '0', color: 'text-[#C19A4A]' }
+    { icon: Users, label: 'External Jobs', value: '0', color: 'text-[#C19A4A]' },
+    { icon: Briefcase, label: 'All Jobs', value: '0', color: 'text-orange-400' }
   ]);
 
   useEffect(() => {
     loadStats();
+
+    // Subscribe to real-time changes
+    const channel = supabase
+      .channel('job-stats-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ghonsi_jobs' }, loadStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'external_jobs' }, loadStats)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const loadStats = async () => {
     try {
-      // Get active jobs count
-      const { count: activeJobsCount } = await supabase
-        .from('jobs')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'active');
-
-      // Get closed jobs count
-      const { count: closedJobsCount } = await supabase
-        .from('jobs')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'closed');
-
-      // Get Ghonsi jobs count (from ghonsi_jobs table)
-      const { count: ghonsiJobsCount } = await supabase
+      // Get active jobs count from both tables (any status except 'closed')
+      const { data: externalActiveJobs } = await supabase
+        .from('external_jobs')
+        .select('*')
+        .neq('status', 'closed');
+      
+      const { data: ghonsiActiveJobs } = await supabase
         .from('ghonsi_jobs')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'published');
+        .select('*')
+        .neq('status', 'closed');
+      
+      const activeJobsCount = (externalActiveJobs?.length || 0) + (ghonsiActiveJobs?.length || 0);
 
-      // Get external jobs count (all jobs)
+      // Get closed jobs count from both tables (status='closed')
+      const { data: externalClosedJobs } = await supabase
+        .from('external_jobs')
+        .select('*')
+        .eq('status', 'closed');
+      
+      const { data: ghonsiClosedJobs } = await supabase
+        .from('ghonsi_jobs')
+        .select('*')
+        .eq('status', 'closed');
+      
+      const closedJobsCount = (externalClosedJobs?.length || 0) + (ghonsiClosedJobs?.length || 0);
+
+      // Get all Ghonsi jobs count (all statuses)
+      const { data: allGhonsiJobs } = await supabase
+        .from('ghonsi_jobs')
+        .select('*');
+      
+      const ghonsiJobsCount = allGhonsiJobs?.length || 0;
+
+      // Get external jobs count (from external_jobs table, all statuses)
       const { count: externalJobsCount } = await supabase
-        .from('jobs')
+        .from('external_jobs')
         .select('*', { count: 'exact', head: true });
+
+      const allJobsCount = ghonsiJobsCount + (externalJobsCount || 0);
 
       // Format numbers
       const formatNumber = (num) => {
@@ -51,10 +80,11 @@ const JobMarketplace = () => {
       };
 
       setStats([
-        { icon: Briefcase, label: 'Active Jobs', value: formatNumber(activeJobsCount || 0), color: 'text-blue-400' },
-        { icon: TrendingUp, label: 'Closed Jobs', value: formatNumber(closedJobsCount || 0), color: 'text-green-400' },
-        { icon: Building2, label: 'Ghonsi Jobs', value: formatNumber(ghonsiJobsCount || 0), color: 'text-purple-400' },
-        { icon: Users, label: 'External Jobs', value: formatNumber(externalJobsCount || 0), color: 'text-[#C19A4A]' }
+        { icon: Briefcase, label: 'Active Jobs', value: formatNumber(activeJobsCount), color: 'text-blue-400' },
+        { icon: TrendingUp, label: 'Closed Jobs', value: formatNumber(closedJobsCount), color: 'text-green-400' },
+        { icon: Building2, label: 'Ghonsi Jobs', value: formatNumber(ghonsiJobsCount), color: 'text-purple-400' },
+        { icon: Users, label: 'External Jobs', value: formatNumber(externalJobsCount || 0), color: 'text-[#C19A4A]' },
+        { icon: Briefcase, label: 'All Jobs', value: formatNumber(allJobsCount), color: 'text-orange-400' }
       ]);
     } catch (error) {
       console.error('Error loading stats:', error);
@@ -87,7 +117,7 @@ const JobMarketplace = () => {
         </div>
 
         {/* Stats Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-8 sm:mb-12">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-8 sm:mb-12">
           {stats.map((stat, idx) => (
             <div key={idx} className="bg-[#151925] rounded-lg sm:rounded-xl p-3 sm:p-5 border border-[#C19A4A]/20 hover:border-[#C19A4A]/40 transition-all">
               <stat.icon className={`${stat.color} mb-2 sm:mb-3`} size={24} />

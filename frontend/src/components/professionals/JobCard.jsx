@@ -2,11 +2,23 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 
-const JobCard = ({ job, onApply, onManage }) => {
+const JobCard = ({ job, onApply, onManage, onClick }) => {
   const isClosed = job.status === 'closed';
   
+  const formatDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
+  };
+  
   return (
-    <div className={`bg-[#151925] rounded-xl p-5 border ${isClosed ? 'border-white/10 opacity-75' : 'border-[#C19A4A]/20'}`}>
+    <div 
+      className={`bg-[#151925] rounded-xl p-5 border ${isClosed ? 'border-white/10 opacity-75' : 'border-[#C19A4A]/20'} cursor-pointer hover:border-[#C19A4A]/50 transition-all`}
+      onClick={onClick}
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
           <div className="flex items-center gap-3">
@@ -30,12 +42,20 @@ const JobCard = ({ job, onApply, onManage }) => {
             <span className="px-2 py-1 bg-[#0B0F1B] rounded">{job.type || 'Full-time'}</span>
             {job.remote && <span className="px-2 py-1 bg-[#0B0F1B] rounded">Remote</span>}
             {job.salary && <span className="px-2 py-1 bg-[#0B0F1B] rounded">{job.salary}</span>}
+            {(job.created_at || job.posted_at) && (
+              <span className="px-2 py-1 bg-[#0B0F1B] rounded text-[#C19A4A]">
+                Posted: {formatDate(job.created_at || job.posted_at)}
+              </span>
+            )}
           </div>
         </div>
 
         <div className="flex-shrink-0 flex flex-col items-end gap-2">
           <button 
-            onClick={onApply} 
+            onClick={(e) => {
+              e.stopPropagation();
+              onApply();
+            }} 
             disabled={isClosed}
             className={`px-3 py-2 rounded-lg font-medium transition-all ${
               isClosed 
@@ -45,7 +65,15 @@ const JobCard = ({ job, onApply, onManage }) => {
           >
             {isClosed ? 'Closed' : 'Apply'}
           </button>
-          <button onClick={onManage} className="text-gray-400 text-sm flex items-center gap-2"><Users size={14} /> Manage</button>
+          <button 
+            onClick={(e) => {
+              e.stopPropagation();
+              onManage();
+            }} 
+            className="text-gray-400 text-sm flex items-center gap-2 hover:text-white transition-colors"
+          >
+            <Users size={14} /> Manage
+          </button>
         </div>
       </div>
     </div>
