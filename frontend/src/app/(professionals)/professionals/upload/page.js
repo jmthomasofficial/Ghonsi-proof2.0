@@ -71,14 +71,17 @@ function Upload() {
   const [isLoadingUpgradeFile, setIsLoadingUpgradeFile] = useState(false);
   const [existingFileUrl, setExistingFileUrl] = useState(null); // fallback if fetch fails
 
-  const [upgradeProofId] = useState(() => {
-    if (typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('upgradeProofId');
-  });
-  const [isUpgradeMode] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return !!new URLSearchParams(window.location.search).get('upgradeProofId');
-  });
+  const [upgradeProofId, setUpgradeProofId] = useState(null);
+  const [isUpgradeMode, setIsUpgradeMode] = useState(false);
+
+  // Read URL params on client only — useState initializer runs on server where window is undefined
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('upgradeProofId');
+    if (id) {
+      setUpgradeProofId(id);
+      setIsUpgradeMode(true);
+    }
+  }, []);
 
 
 
