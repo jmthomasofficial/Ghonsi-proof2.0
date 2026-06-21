@@ -171,9 +171,10 @@ export const getProof = async (proofId) => {
     .from("proofs")
     .select(`*, files(*), users!proofs_user_id_fkey(wallet_address, email)`)
     .eq("id", proofId)
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
+  if (!data) throw new Error(`Proof not found: ${proofId}`);
   return data;
 };
 
@@ -187,10 +188,10 @@ export const updateProof = async (proofId, updates) => {
     })
     .eq("id", proofId)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
-  return data;
+  return data; // may be null if row not found — caller handles gracefully
 };
 
 // Delete proof

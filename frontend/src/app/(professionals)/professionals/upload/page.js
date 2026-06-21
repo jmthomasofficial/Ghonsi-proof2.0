@@ -844,7 +844,11 @@ function Upload() {
       console.log('Proof saved to database:', uploadedProof.proof.id);
 
       if (upgradeProofId) {
-        await updateProof(upgradeProofId, { status: 'upgraded' });
+        try {
+          await updateProof(upgradeProofId, { status: 'upgraded' });
+        } catch (upgradeErr) {
+          console.warn('Could not mark original proof as upgraded (non-fatal):', upgradeErr);
+        }
       }
 
       // ✨ Extract and save smart tags
