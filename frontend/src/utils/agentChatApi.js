@@ -450,7 +450,7 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         )
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
 
-    // 6. Resolve JWT token safely
+    // 6. Resolve JWT token safely (without throwing)
     let jwt = token;
     if (!jwt) {
       const { data: { session } } = await supabase.auth.getSession();
@@ -458,22 +458,24 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     }
 
     if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
-      throw new Error('Supabase session JWT is missing or invalid (cannot call claude-chat).');
+      console.warn('[mini-me] No valid JWT — proceeding without Authorization header.');
     }
 
     // 7. Call Claude via standard fetch (Paywall bypass)
-    // Edge function performs its own auth + x402 logic; we add X-PAYMENT
-    // header to indicate payment is handled elsewhere.
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
+
+    const headers = {
+      ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
+        ? { Authorization: `Bearer ${jwt}` }
+        : {}),
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+      'X-PAYMENT': 'true',
+    };
 
     const response = await fetch(claudeUrl, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${jwt}`,
-        'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        'Content-Type': 'application/json',
-        'X-PAYMENT': 'true',
-      },
+      headers,
       body: JSON.stringify({
         userId,
         model: 'claude-haiku-4-5-20251001',
@@ -482,7 +484,7 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
         messages: conversationHistory
       }),
     });
-
+    
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Claude API error (${response.status}): ${errorText}`);
