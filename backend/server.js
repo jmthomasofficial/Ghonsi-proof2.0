@@ -209,7 +209,7 @@ app.post('/api/send-otp', async (req, res) => {
  */
 app.post('/api/admin/bulk-email', async (req, res) => {
   try {
-    const { emails, subject, body } = req.body;
+    const { emails, subject, body, attachments } = req.body;
 
     if (!emails || !Array.isArray(emails) || emails.length === 0) {
       return res.status(400).json({ error: 'emails array is required' });
@@ -249,7 +249,12 @@ app.post('/api/admin/bulk-email', async (req, res) => {
     for (const email of emails) {
       try {
         const recipientName = nameMap[email] || 'there';
-        const personalizedBody = body.replace(/\{\{name\}\}/g, recipientName);
+        let personalizedBody = body.replace(/\{\{name\}\}/g, recipientName);
+
+        // Convert **bold** and *italic* markdown into HTML
+        personalizedBody = personalizedBody
+          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.+?)\*/g, '<em>$1</em>');
 
         // Convert plain text line breaks to HTML <br> for readability
         const htmlBody = personalizedBody.replace(/\n/g, '<br>');
@@ -268,6 +273,7 @@ app.post('/api/admin/bulk-email', async (req, res) => {
               </p>
             </div>
           `,
+          attachment: (attachments || []).map(a => ({ name: a.name, content: a.content })),
         });
 
         sentCount++;

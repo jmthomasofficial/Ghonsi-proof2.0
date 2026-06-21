@@ -1,4 +1,15 @@
-const sendEmail = async ({ to, subject, htmlContent, senderEmail = 'noreply@ghonsiproof.com', senderName = 'Ghonsi Proof' }) => {
+const sendEmail = async ({ to, subject, htmlContent, attachment, senderEmail = 'noreply@ghonsiproof.com', senderName = 'Ghonsi Proof' }) => {
+  const payload = {
+    sender: { email: senderEmail, name: senderName },
+    to: [{ email: to }],
+    subject: subject,
+    htmlContent: htmlContent
+  };
+
+  if (attachment && attachment.length > 0) {
+    payload.attachment = attachment;
+  }
+
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -6,12 +17,7 @@ const sendEmail = async ({ to, subject, htmlContent, senderEmail = 'noreply@ghon
       'api-key': process.env.BREVO_API_KEY,
       'content-type': 'application/json'
     },
-    body: JSON.stringify({
-      sender: { email: senderEmail, name: senderName },
-      to: [{ email: to }],
-      subject: subject,
-      htmlContent: htmlContent
-    })
+    body: JSON.stringify(payload)
   });
 
   if (!response.ok) {

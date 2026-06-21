@@ -182,6 +182,8 @@ export default function AdminDashboard() {
   const [emailSending,   setEmailSending]   = useState(false);
   const [emailResult,    setEmailResult]    = useState(null);
   const [manualMode,     setManualMode]     = useState(false);
+  const [emailAttachments, setEmailAttachments] = useState([]);
+  const emailBodyRef = useRef(null);
 
   // ── Announcement ──────────────────────────────────────────────────────────
   const [announcement, setAnnouncement] = useState({ title:'', message:'', segment:'all' });
@@ -418,6 +420,45 @@ export default function AdminDashboard() {
     if (allSelected) setSelectedEmails(prev => prev.filter(e => !visible.includes(e)));
     else setSelectedEmails(prev => [...new Set([...prev, ...visible])]);
   };
+  // Formatting + Attachments
+  const applyFormat = (tag) => {
+    const textarea = emailBodyRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end   = textarea.selectionEnd;
+    const selected = emailBody.slice(start, end);
+    if (!selected) return;
+
+    const wrapped = tag === 'b' ? `**${selected}**` : `*${selected}*`;
+    const newBody = emailBody.slice(0, start) + wrapped + emailBody.slice(end);
+    setEmailBody(newBody);
+
+    setTimeout(() => { 
+      textarea.focus();
+      textarea.setSelectionRange(start, start + wrapped.length);
+    }, 0);
+  };
+
+  const handleFileSelect = (e) => {
+    const files = Array.from(e.target.files);
+    const tooBig = files.find(f => f.size > 7 * 1024 * 1024);
+    if (tooBig) {
+      alert(`${tooBig.name} is too large. Max 7MB per attachment.`);
+      return;
+    }
+    setEmailAttachments(prev => [...prev, ...files]);
+  };
+
+const removeAttachment = (index) => {
+  setEmailAttachments(prev => prev.filter((_, i) => i !== index));
+};
+
+const fileToBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.split(',')[1]);
+  reader.onerror = reject;
+  reader.readAsDataURL(file);
+});
 
   const handleSendBulkEmail = async () => {
     if (!emailSubject.trim() || !emailBody.trim()) {
@@ -434,19 +475,28 @@ export default function AdminDashboard() {
     setEmailResult(null);
 
     try {
+      // Convert attachments to base64 for the backend
+      const attachmentsPayload = await Promise.all(
+        emailAttachments.map(async (file) => ({
+          name: file.name,
+          content: await fileToBase64(file),
+        }))
+      );
+
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/bulk-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          emails:  validEmails,
-          subject: emailSubject,
-          body:    emailBody,
+          emails:      validEmails,
+          subject:     emailSubject,
+          body:        emailBody,
+          attachments: attachmentsPayload,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setEmailResult({ success: true, count: validEmails.length, message: data.message });
-        setEmailSubject(''); setEmailBody(''); setSelectedEmails([]);
+        setEmailSubject(''); setEmailBody(''); setSelectedEmails([]); setEmailAttachments([]);
       } else {
         setEmailResult({ success: false, message: data.error || 'Failed to send emails.' });
       }
@@ -789,10 +839,60 @@ export default function AdminDashboard() {
 
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Message Body *</label>
-              <textarea value={emailBody} onChange={e => setEmailBody(e.target.value)}
-                rows={8} placeholder={`Hi {{name}},\n\nWrite your message here...\n\nBest regards,\nGhonsi Proof Team`}
-                className="w-full bg-[#0B1121] border border-gray-700 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none font-mono" />
-              <p className="text-xs text-gray-600 mt-1">Tip: Use {'{{name}}'} to personalise with the recipient&apos;s name</p>
+
+              {/* Formatting toolbar */}
+              <div className="flex gap-1 mb-2">
+                <button type="button" onClick={() => applyFormat('b')}
+                  className="w-8 h-8 flex items-center justify-center rounded bg-[#0B1121]
+                  border border-gray-700 text-white font-bold text-sm hover:border-[#C19A4A]"
+                  title="Bold selected text">
+                  B
+                </button>
+                <button type="button" onClick={() => applyFormat('i')}
+                  className="w-8 h-8 flex items-center justify-center rounded bg-[#0B1121]
+                  border border-gray-700 text-white italic text-sm hover:border-[#C19A4A]"
+                  title="Italicize selected text">
+                  I
+                </button>
+              </div>
+
+              <textarea ref={emailBodyRef} value={emailBody} onChange={e => setEmailBody(e.target.value)}
+                rows={8} placeholder={`Hi {{name}},\n\nWrite your message here...`}
+                className="w-full bg-[#0B0F1B] border border-gray-700 rounded-lg px-4 py-3
+                text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none font-mono" />
+              <p className="text-xs text-gray-600 mt-1">
+                Select text and click <strong>B</strong> or <em>I</em> to format •
+                Use {'{{name}}'} to personalise
+              </p>
+
+              {/* Attachments */}
+              <div className="mt-3">
+                <label className="flex items-center gap-2 w-fit px-3 py-2 rounded-lg
+                  bg-[#0B1121] border border-gray-700 text-xs text-gray-300
+                  hover:border-[#C19A4A] cursor-pointer transition-colors">
+                  <Plus size={14} /> Attach Image or Document
+                  <input type="file" multiple accept="image/*,.pdf,.doc,.docx"
+                    onChange={handleFileSelect} className="hidden" />
+                </label>
+
+                {emailAttachments.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {emailAttachments.map((file, i) => (
+                      <div key={i} className="flex items-center justify-between
+                        bg-[#0B1121] border border-gray-700 rounded-lg px-3 py-2">
+                        <span className="text-xs text-gray-300 truncate">
+                          {file.name} <span className="text-gray-500">
+                          ({(file.size/1024).toFixed(0)}KB)</span>
+                        </span>
+                        <button onClick={() => removeAttachment(i)}
+                          className="text-gray-500 hover:text-red-400 shrink-0 ml-2">
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Result banner */}
