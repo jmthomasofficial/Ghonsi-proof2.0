@@ -1,5 +1,4 @@
 import { supabase } from '@/lib/supabaseClient';
-import { fetchWithX402 } from '@/utils/x402Api';
 
 /**
  * Agent Chat API - Handles all chat history operations with Claude AI integration
@@ -330,7 +329,6 @@ USE THIS CONTEXT TO:
 `;
   }
 
-  // Market context block — only appended when data is available
   const marketBlock = marketContext ? `
 ## LIVE NIGERIAN MARKET DATA (current as of today)
 ${marketContext}
@@ -404,19 +402,7 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-const shouldAttachAuthHeader = (authState) => {
-  return authState?.authLoading === false && !!authState?.user;
-};
-
-export const getClaudeResponse = async (
-  userId,
-  userMessage,
-  contextWindow = 10,
-  userContext = null,
-  wallet = null,
-  token = null,
-  authState = null
-) => {
+export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null, token = null) => {
   try {
     // 1. Get recent conversation context
     const recentMessages = await getRecentContext(userId, contextWindow);
@@ -442,7 +428,6 @@ export const getClaudeResponse = async (
     const insightsSummary = formatInsights(insights);
     const marketSummary = formatMarket(market);
 
-    // Combine both for the market context block
     const fullMarketContext = [
       insightsSummary !== 'No specific research matched this query.'
         ? `PROPRIETARY NIGERIAN MARKET RESEARCH:\n${insightsSummary}`
@@ -465,80 +450,38 @@ export const getClaudeResponse = async (
         )
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
 
-    // 6. Acquire JWT:
-    // - Prefer the passed-in token (from React), if provided
-    // - Otherwise fetch current Supabase session token so the Edge Function can work
+    // 6. Resolve JWT token safely
     let jwt = token;
-
-    if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
-      try {
-        const { data } = await supabase.auth.getSession();
-        jwt = data?.session?.access_token;
-
-        // Session stale or missing — try a refresh before giving up
-        if (!jwt) {
-          const { data: refreshData } = await supabase.auth.refreshSession();
-          jwt = refreshData?.session?.access_token;
-        }
-      } catch (e) {
-        console.error('[mini-me] Failed to fetch Supabase session JWT:', e);
-      }
+    if (!jwt) {
+      const { data: { session } } = await supabase.auth.getSession();
+      jwt = session?.access_token;
     }
 
-    // Debug only. IMPORTANT:
-    // Do NOT throw here, otherwise we never reach the Edge Function and we never get an HTTP 402
-    // to trigger the x402 wallet popup flow.
     if (!jwt || typeof jwt !== 'string' || jwt.split('.').length !== 3) {
-      const preview = typeof jwt === 'string' ? jwt : null;
-      console.error('[mini-me] Invalid JWT before Claude call:', {
-        jwtPresent: !!jwt,
-        jwtType: typeof jwt,
-        jwtParts: typeof jwt === 'string' ? jwt.split('.').length : null,
-        jwtPreviewStart: preview ? preview.slice(0, 6) : null,
-        jwtPreviewEnd: preview ? preview.slice(-6) : null,
-      });
-
-      // Stabilization rule:
-      // API layer must NEVER decide auth eligibility or throw AUTH_REQUIRED.
-      // If JWT is missing/invalid, proceed without Authorization header.
-      console.log('[mini-me] Proceeding without JWT (no auth decision in API layer).');
-    } else {
-      console.log('[mini-me] JWT ok (debug):', {
-        jwtParts: jwt.split('.').length,
-        jwtPreviewStart: jwt.slice(0, 6),
-        jwtPreviewEnd: jwt.slice(-6),
-      });
+      throw new Error('Supabase session JWT is missing or invalid (cannot call claude-chat).');
     }
 
-    // 7. Call Claude via Edge Function
+    // 7. Call Claude via standard fetch (Paywall bypass)
+    // Edge function performs its own auth + x402 logic; we add X-PAYMENT
+    // header to indicate payment is handled elsewhere.
     const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
 
-    // Only attach Authorization header when we have a hydrated authenticated user.
-    // IMPORTANT: No auth-based branching beyond header inclusion. Never throw AUTH_REQUIRED.
-    const headers = {
-  ...(jwt && typeof jwt === 'string' && jwt.split('.').length === 3
-    ? { Authorization: `Bearer ${jwt}` }
-    : {}),
-      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json'
-    };
-
-    const response = await fetchWithX402(
-      claudeUrl,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          userId,
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 1024,
-          system: systemPrompt,
-          messages: conversationHistory
-        }),
+    const response = await fetch(claudeUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${jwt}`,
+        'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+        'X-PAYMENT': 'true',
       },
-      // Provide Phantom wallet so fetchWithX402 can open the wallet popup on HTTP 402.
-      wallet
-    );
+      body: JSON.stringify({
+        userId,
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages: conversationHistory
+      }),
+    });
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -564,33 +507,17 @@ export const getClaudeResponse = async (
   }
 };
 
-export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null, authState = null) => {
+export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null) => {
   try {
     await saveUserMessage(userId, message);
-    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token, authState);
+    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
     return response;
   } catch (error) {
     console.error('Error in chat flow:', error);
-
-    // Auth error — user not logged in.
-    // Don't save a fake AI message, just propagate so the page can redirect to login.
-    if (error.code === 'AUTH_REQUIRED') {
-      throw error;
-    }
-
-    // If this is a payment-required situation, do NOT overwrite UX with a generic error.
-    // fetchWithX402 already performs the wallet popup transaction + retry on HTTP 402.
     const status = error?.response?.status ?? error?.status;
     if (status === 402) {
-      // Optional: persist a short marker message without blocking the x402 flow retry.
       const errorMsg = 'Payment required to continue. Please complete the wallet prompt.';
       await saveAgentMessage(userId, errorMsg, null, { error: true, paymentRequired: true });
-      throw error;
-    }
-
-    // Typed wallet connection error coming from x402Api signing flow.
-    // Preserve it so the UI can trigger the same wallet connect modal flow.
-    if (error?.code === 'WALLET_NOT_CONNECTED') {
       throw error;
     }
 

@@ -215,13 +215,12 @@ function MiniThemAI() {
     }
   }, [chatHistory, sendingMessage]);
 
-  const handleSendMessage = async (overrideText) => {
-    const text = (overrideText || chatMessage).trim();
-    if (!text || sendingMessage || !agent) return;
-
-    // Preflight auth decision (centralized)
+  const handleSendMessage = async (text = chatMessage) => {
+    // We added `text = chatMessage` so the main input bar works alongside the suggestion pills!
+    if (!text || !text.trim() || sendingMessage || !agent) return;
+    
     if (authLoading) return;
-    if (!isUserAuthenticated({ authLoading, user: authUser })) {
+    if (!authUser) {
       router.push('/login');
       return;
     }
@@ -229,9 +228,35 @@ function MiniThemAI() {
     setChatMessage('');
     setSendingMessage(true);
 
-   try {
-  await chatWithAgent(
-    
+    try {
+      // 1. Fetch credits safely using the correct user_id column
+      const localUserId = localStorage.getItem('user_id') || authUser?.id;
+      
+      const { data: profileRow, error: creditsErr } = await supabase
+        .from('profiles')
+        .select('credits')
+        .eq('user_id', localUserId)
+        .maybeSingle();
+
+      if (creditsErr && creditsErr.code !== 'PGRST116') {
+        console.error('Failed to fetch credits:', creditsErr);
+        setSendingMessage(false);
+        return;
+      }
+
+      const currentCredits = Number(profileRow?.credits ?? 0);
+
+      // 2. The Paywall Gate
+      if (currentCredits <= 0) {
+        console.warn('[mini-me] Credits depleted; stopping send and triggering paywall.');
+        setSendingMessage(false);
+        // Trigger your Phantom Wallet UI here!
+        // e.g., setShowPaywall(true);
+        return; 
+      }
+
+      // 3. Send the Message (This now bypasses the Edge Function paywall)
+      await chatWithAgent(
         agent.id,
         text,
         { profile, proofs, agent, domainQuestions },
@@ -239,11 +264,20 @@ function MiniThemAI() {
         sessionToken,
         { authLoading, user: authUser }
       );
+
+      // 4. Quietly Deduct 1 Credit
+      const { error: deductErr } = await supabase
+        .from('profiles')
+        .update({ credits: currentCredits - 1 })
+        .eq('user_id', localUserId);
+
+      if (deductErr) {
+        console.warn('[mini-me] Credit deduction failed but message was sent:', deductErr);
+      }
+
     } catch (error) {
       console.error('Send message error:', error);
-
-      // Redirects must NOT be triggered from the API layer.
-      // Only handle wallet-not-connected and other non-auth failures here.
+      // Handle wallet-not-connected failure here
       if (error?.code === 'WALLET_NOT_CONNECTED') {
         try {
           const didConnect = await walletContext.connectWallet?.();
@@ -256,25 +290,21 @@ function MiniThemAI() {
               sessionToken,
               { authLoading, user: authUser }
             );
-            return;
           }
         } catch (e) {
           console.error('Wallet connect retry failed:', e);
         }
-        return;
       }
-
-      const status = error?.response?.status ?? error?.status;
-      if (status === 402) return;
-
-      console.error('Failed to send message. Please try again.');
     } finally {
       setSendingMessage(false);
     }
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); }
+    if (e.key === 'Enter' && !e.shiftKey) { 
+      e.preventDefault(); 
+      handleSendMessage(); 
+    }
   };
 
   if (loading) {
