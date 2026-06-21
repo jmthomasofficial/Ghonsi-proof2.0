@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Copy, X, ChevronUp, ChevronDown, Upload as UploadIcon } from 'lucide-react';
 import { getCurrentUser } from '@/utils/supabaseAuth';
-import { uploadProof, saveProofToPortfolio, getProof, updateProof } from '@/utils/proofsApi';
+import { uploadProof, saveProofToPortfolio, getProof, updateProof, getUserProofs } from '@/utils/proofsApi';
 
 import { extractDocumentData, supportsExtraction } from '@/utils/extractionApi';
 import { uploadDocumentWithMetadata } from '@/utils/pinataUpload';
@@ -61,6 +61,11 @@ function Upload() {
   const [extractedApiData, setExtractedApiData] = useState(null);
   const [pendingProofData, setPendingProofData] = useState(null);
   const [submissionResult, setSubmissionResult] = useState(null);
+
+  // Duplicate detection state
+  const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
+  const [duplicateMatches, setDuplicateMatches] = useState([]);
+  const [pendingTransactionData, setPendingTransactionData] = useState(null);
 
   const [upgradeProofId] = useState(() => {
     if (typeof window === 'undefined') return null;
@@ -718,7 +723,34 @@ function Upload() {
       });
 
       setShowPendingModal(false);
-      setShowTransactionModal(true);
+
+      // ─── Duplicate detection ───────────────────────────────────────────────
+      // Check against existing on-chain proofs (blockchain_tx is set) for this user.
+      // Match on: same proof_name + proof_type combo, OR same IPFS CID.
+      let duplicates = [];
+      try {
+        const existingProofs = await getUserProofs(user.id);
+        const onChainProofs = existingProofs.filter(p => p.blockchain_tx);
+        duplicates = onChainProofs.filter(p => {
+          const sameName = p.proof_name?.toLowerCase().trim() === requiredFields.proofName.toLowerCase().trim();
+          const sameType = p.proof_type === requiredFields.proofType;
+          const sameCid = p.file_ipfs_hash && p.file_ipfs_hash.slice(0, 43) === safeCid;
+          return (sameName && sameType) || sameCid;
+        });
+      } catch (dupErr) {
+        // Non-fatal — if duplicate check fails just proceed
+        console.warn('[upload] Duplicate check failed (non-fatal):', dupErr.message);
+      }
+
+      if (duplicates.length > 0) {
+        // Store everything we need so "Submit Anyway" can resume
+        setPendingTransactionData({ mintData: mintDataPayload, displayData: { proofName: requiredFields.proofName, proofType: requiredFields.proofType } });
+        setDuplicateMatches(duplicates);
+        setShowDuplicateWarning(true);
+      } else {
+        setShowTransactionModal(true);
+      }
+      // ──────────────────────────────────────────────────────────────────────
 
     } catch (error) {
       console.error('Error preparing proof submission:', error);
@@ -735,6 +767,26 @@ function Upload() {
     setPendingPaymentSig(paymentSig);
     setShowPaymentModal(false);
     setShowTransactionModal(true);
+  };
+
+  // Called when user dismisses duplicate warning and wants to submit anyway
+  const handleSubmitAnywayAfterDuplicate = () => {
+    setShowDuplicateWarning(false);
+    setDuplicateMatches([]);
+    if (pendingTransactionData) {
+      setMintData(pendingTransactionData.mintData);
+      setDisplayData(pendingTransactionData.displayData);
+      setPendingTransactionData(null);
+    }
+    setShowTransactionModal(true);
+  };
+
+  // Called when user cancels from the duplicate warning
+  const handleCancelDuplicateWarning = () => {
+    setShowDuplicateWarning(false);
+    setDuplicateMatches([]);
+    setPendingTransactionData(null);
+    setIsUploading(false);
   };
 
   const handleTransactionSuccess = async ({ txHash }) => {
@@ -865,6 +917,84 @@ function Upload() {
       </div>
       <div className="fixed inset-0 pointer-events-none opacity-20 bg-grid z-0" />
 
+
+      {/* Duplicate Detection Warning Modal */}
+      {showDuplicateWarning && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 16 }}
+            transition={{ duration: 0.2 }}
+            className="w-full max-w-md"
+          >
+            <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-yellow-500 via-[#C19A4A] to-orange-500 shadow-2xl">
+              <div className="bg-[#0d1020] rounded-[14px] p-6">
+                {/* Icon + Title */}
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-yellow-500/15 border border-yellow-500/30 flex items-center justify-center shrink-0 mt-0.5">
+                    <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="text-white font-bold text-lg leading-tight">Possible Duplicate Detected</h3>
+                    <p className="text-gray-400 text-sm mt-1">
+                      {duplicateMatches.length === 1
+                        ? 'You may have already submitted this proof on-chain.'
+                        : `You have ${duplicateMatches.length} similar proofs already on-chain.`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Matching proofs list */}
+                <div className="bg-[#111625] rounded-xl border border-white/10 divide-y divide-white/5 mb-5">
+                  {duplicateMatches.map((match, idx) => (
+                    <div key={idx} className="flex items-center justify-between px-4 py-3 gap-3">
+                      <div className="min-w-0">
+                        <p className="text-white text-sm font-medium truncate">{match.proof_name}</p>
+                        <p className="text-gray-500 text-xs mt-0.5">
+                          {match.proof_type?.replace(/_/g, ' ')} · {new Date(match.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {match.blockchain_tx && (
+                        <a
+                          href={`https://solscan.io/tx/${match.blockchain_tx}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 text-[10px] text-[#C19A4A] bg-[#C19A4A]/10 border border-[#C19A4A]/20 px-2.5 py-1 rounded-full hover:bg-[#C19A4A]/20 transition-colors font-mono whitespace-nowrap"
+                        >
+                          {match.blockchain_tx.slice(0, 6)}…{match.blockchain_tx.slice(-4)}
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-gray-500 text-xs mb-5 leading-relaxed">
+                  This could be a false positive if you intentionally updated the proof. You can submit anyway or cancel and review your portfolio first.
+                </p>
+
+                {/* Buttons */}
+                <div className="flex gap-3">
+                  <button
+                    onClick={handleCancelDuplicateWarning}
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-white/10 text-gray-300 text-sm font-semibold hover:bg-white/5 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleSubmitAnywayAfterDuplicate}
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all"
+                  >
+                    Submit Anyway
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {/* Step 1: $0.20 USDT payment gate */}
       <SolanaPaymentModal

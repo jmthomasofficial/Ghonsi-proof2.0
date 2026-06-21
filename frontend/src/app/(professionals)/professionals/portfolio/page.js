@@ -49,13 +49,13 @@ function processProofsIntoSkills(proofs) {
       sae.forEach(rawSkill => {
         const skillObj = typeof rawSkill === 'string'
           ? {
-              name: rawSkill,
-              confidence: typeof ed.confidence?.skills_and_expertise === 'number'
-                ? ed.confidence.skills_and_expertise
-                : 0.75,
-              category: ed.program_category || 'General',
-              proficiency: 'mentioned'
-            }
+            name: rawSkill,
+            confidence: typeof ed.confidence?.skills_and_expertise === 'number'
+              ? ed.confidence.skills_and_expertise
+              : 0.75,
+            category: ed.program_category || 'General',
+            proficiency: 'mentioned'
+          }
           : rawSkill;
 
         if (!skillObj || typeof skillObj !== 'object' || !skillObj.name) return;
@@ -263,7 +263,7 @@ const Portfolio = () => {
                 <div className="bg-[#111625] rounded-xl p-5">
                   <div className="h-5 bg-gray-700/50 rounded w-32 mb-3"></div>
                   <div className="flex flex-wrap gap-2">
-                    {[1,2,3,4,5].map(i => <div key={i} className="h-7 bg-gray-700/50 rounded-full w-20"></div>)}
+                    {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-7 bg-gray-700/50 rounded-full w-20"></div>)}
                   </div>
                 </div>
               </div>
@@ -385,7 +385,7 @@ const Portfolio = () => {
                   ) : (
                     <div className="w-16 h-16 bg-[#C19A4A] rounded-full flex items-center justify-center flex-shrink-0">
                       <svg className="w-8 h-8 text-[#0B0F1B]" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                       </svg>
                     </div>
                   )}
@@ -638,19 +638,26 @@ const Portfolio = () => {
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                           {proof.blockchain_tx ? (
                             <>
-                              <span className="text-gray-400 text-xs whitespace-nowrap">🔗 On-chain:</span>
+                              <span className="text-green-400 text-xs whitespace-nowrap flex items-center gap-1">
+                                <CheckCircle size={12} /> On-chain:
+                              </span>
                               <a
-                                href={`https://solscan.io/tx/${proof.blockchain_tx}?cluster=devnet`}
+                                href={`https://solscan.io/tx/${proof.blockchain_tx}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-[#C19A4A] font-mono text-xs hover:underline truncate"
+                                title="View on Solscan"
                               >
                                 {proof.blockchain_tx.slice(0, 8)}...{proof.blockchain_tx.slice(-6)}
                               </a>
                             </>
+                          ) : proof.status === 'upgraded' ? (
+                            <span className="flex items-center gap-1 text-green-400 text-xs">
+                              <CheckCircle size={12} /> Submitted on-chain
+                            </span>
                           ) : proof.status === 'portfolio_only' ? (
-                              <button
-                              onClick={() => router.push(`/professionals/upload?onchainFromPortfolioProofId=${proof.id}`)}
+                            <button
+                              onClick={() => router.push(`/professionals/upload?upgradeProofId=${proof.id}`)}
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C19A4A]/10 border border-[#C19A4A]/30 text-[#C19A4A] hover:bg-[#C19A4A]/20 transition-colors text-xs font-semibold"
                             >
                               <i className="fa-solid fa-link text-xs"></i>
