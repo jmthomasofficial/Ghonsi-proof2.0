@@ -209,7 +209,7 @@ app.post('/api/send-otp', async (req, res) => {
  */
 app.post('/api/admin/bulk-email', async (req, res) => {
   try {
-    const { emails, subject, body, attachments } = req.body;
+    const { emails, subject, body, images } = req.body;
 
     if (!emails || !Array.isArray(emails) || emails.length === 0) {
       return res.status(400).json({ error: 'emails array is required' });
@@ -251,13 +251,34 @@ app.post('/api/admin/bulk-email', async (req, res) => {
         const recipientName = nameMap[email] || 'there';
         let personalizedBody = body.replace(/\{\{name\}\}/g, recipientName);
 
-        // Convert **bold** and *italic* markdown into HTML
+// Convert **bold** and *italic* markdown into HTML
         personalizedBody = personalizedBody
           .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
           .replace(/\*(.+?)\*/g, '<em>$1</em>');
 
         // Convert plain text line breaks to HTML <br> for readability
-        const htmlBody = personalizedBody.replace(/\n/g, '<br>');
+        let htmlBody = personalizedBody.replace(/\n/g, '<br>');
+
+        // Replace each [[IMAGE:n]] placeholder with an embedded image tag
+        // referencing the matching inline attachment by Content-ID
+        const inlineImages = [];
+        if (images && images.length > 0) {
+          images.forEach((img, index) => {
+            const cid = `inline-image-${index}`;
+            const placeholderPattern = new RegExp(`\\[\\[IMAGE:${index}\\]\\]`, 'g');
+
+            htmlBody = htmlBody.replace(
+              placeholderPattern,
+              `<img src="cid:${cid}" alt="${img.name}" style="max-width:100%;border-radius:8px;margin:12px 0;" />`
+            );
+
+            inlineImages.push({
+              name: img.name,
+              content: img.content,
+              contentId: cid,
+            });
+          });
+        }
 
         await sendEmail({
           to: email,
@@ -273,7 +294,7 @@ app.post('/api/admin/bulk-email', async (req, res) => {
               </p>
             </div>
           `,
-          attachment: (attachments || []).map(a => ({ name: a.name, content: a.content })),
+          inlineImage: inlineImages,
         });
 
         sentCount++;

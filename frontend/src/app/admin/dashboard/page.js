@@ -187,7 +187,9 @@ export default function AdminDashboard() {
   const [emailSending,   setEmailSending]   = useState(false);
   const [emailResult,    setEmailResult]    = useState(null);
   const [manualMode,     setManualMode]     = useState(false);
-  const [emailAttachments, setEmailAttachments] = useState([]);
+  const [manualEmailInput,  setManualEmailInput]  = useState('');
+  const [manualEmailErrors, setManualEmailErrors] = useState([]);
+  const [emailImages, setEmailImages] = useState([]);
   const emailBodyRef = useRef(null);
 
   // ── Announcement ──────────────────────────────────────────────────────────
@@ -472,11 +474,33 @@ export default function AdminDashboard() {
 
   // ─── Bulk email ───────────────────────────────────────────────────────────
   const getEmailRecipients = () => {
+    // New: manual entry mode — parse the raw text and return address objects
+    if (emailSegment === 'manual_entry') {
+      const { valid } = parseManualEmails(manualEmailInput);
+      return valid.map(email => ({ email, fullName: email }));
+    }
+    // Existing: select manually from user list
     if (manualMode) return users.filter(u => selectedEmails.includes(u.email));
+    // Existing: by segment
     if (emailSegment === 'professionals') return users.filter(u => u.userType === 'professional');
-    if (emailSegment === 'hirers')        return users.filter(u => u.userType === 'hirer' || !!hirerProfiles.find(h => h.user_id === u.userId));
+    if (emailSegment === 'hirers')        return users.filter(u => u.userType === 'hirer' || !!hirerProfiles.  find(h => h.user_id === u.userId));
     if (emailSegment === 'inactive')      return users.filter(u => u.status !== 'active');
     return users;
+  };
+  // Parses the manual email textarea into a clean list and a list of bad addresses
+  const parseManualEmails = (rawInput) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    // Split on newlines, commas, or semicolons — trim whitespace from each entry
+    const raw = rawInput
+      .split(/[\n,;]/)
+      .map(e => e.trim())
+      .filter(e => e.length > 0);
+
+    const valid   = raw.filter(e => emailRegex.test(e));
+    const invalid = raw.filter(e => !emailRegex.test(e));
+
+    return { valid, invalid };
   };
 
   const toggleEmailSelect = (email) => {
@@ -508,19 +532,76 @@ export default function AdminDashboard() {
     }, 0);
   };
 
-  const handleFileSelect = (e) => {
+  const handleImageInsert = async (e) => {
     const files = Array.from(e.target.files);
-    const tooBig = files.find(f => f.size > 7 * 1024 * 1024);
+    const tooBig = files.find(f => f.size > 4 * 1024 * 1024);
     if (tooBig) {
-      alert(`${tooBig.name} is too large. Max 7MB per attachment.`);
+      alert(`${tooBig.name} is too large. Max 4MB per image.`);
       return;
     }
-    setEmailAttachments(prev => [...prev, ...files]);
+
+    for (const file of files) {
+      const base64 = await fileToBase64(file);
+      const imageIndex = emailImages.length;
+
+      setEmailImages(prev => [...prev, {
+        name: file.name,
+        type: file.type,
+        content: base64,
+      }]);
+
+      insertPlaceholderAtCursor(`[[IMAGE:${imageIndex}]]`);
+    }
+    e.target.value = ''; // allow re-selecting the same file later
   };
 
-const removeAttachment = (index) => {
-  setEmailAttachments(prev => prev.filter((_, i) => i !== index));
-};
+  const insertPlaceholderAtCursor = (placeholder) => {
+    const textarea = emailBodyRef.current;
+    if (!textarea) {
+      setEmailBody(prev => `${prev}\n${placeholder}\n`);
+      return;
+    }
+    const start = textarea.selectionStart;
+    const end   = textarea.selectionEnd;
+    const before = emailBody.slice(0, start);
+    const after  = emailBody.slice(end);
+    const insert = `\n${placeholder}\n`;
+    const newBody = before + insert + after;
+    setEmailBody(newBody);
+
+    setTimeout(() => {
+      const cursorPos = start + insert.length;
+      textarea.focus();
+      textarea.setSelectionRange(cursorPos, cursorPos);
+    }, 0);
+  };
+
+  const removeImagePlaceholder = (index) => {
+    setEmailBody(prev => prev.replace(`[[IMAGE:${index}]]`, '').replace(/\n{3,}/g, '\n\n'));
+    setEmailImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const insertImageAtPosition = async (file, position) => {
+    const base64 = await fileToBase64(file);
+    const imageIndex = emailImages.length;
+    const placeholder = `[[IMAGE:${imageIndex}]]`;
+
+    setEmailImages(prev => [...prev, {
+      name: file.name,
+      type: file.type,
+      content: base64,
+    }]);
+
+    setEmailBody(prev => {
+      if (position === 'top')    return `${placeholder}\n\n${prev}`;
+      if (position === 'end')    return `${prev}\n\n${placeholder}`;
+      // middle — split the body roughly in half by line count
+      const lines = prev.split('\n');
+      const mid = Math.floor(lines.length / 2);
+      lines.splice(mid, 0, '', placeholder, '');
+      return lines.join('\n');
+    });
+  };
 
 const fileToBase64 = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -544,28 +625,21 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
     setEmailResult(null);
 
     try {
-      // Convert attachments to base64 for the backend
-      const attachmentsPayload = await Promise.all(
-        emailAttachments.map(async (file) => ({
-          name: file.name,
-          content: await fileToBase64(file),
-        }))
-      );
-
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/bulk-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          emails:      validEmails,
-          subject:     emailSubject,
-          body:        emailBody,
-          attachments: attachmentsPayload,
+          emails:  validEmails,
+          subject: emailSubject,
+          body:    emailBody,
+          images:  emailImages,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setEmailResult({ success: true, count: validEmails.length, message: data.message });
-        setEmailSubject(''); setEmailBody(''); setSelectedEmails([]); setEmailAttachments([]);
+        setEmailSubject(''); setEmailBody(''); setSelectedEmails([]); setEmailImages([]);
+        setManualEmailInput(''); setManualEmailErrors([]);
       } else {
         setEmailResult({ success: false, message: data.error || 'Failed to send emails.' });
       }
@@ -823,17 +897,106 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
             {/* Mode toggle */}
             <div className="bg-[#1A2332] rounded-xl border border-gray-700/50 p-4">
               <p className="text-xs text-gray-400 mb-3 font-semibold uppercase tracking-wide">Send Mode</p>
-              <div className="flex gap-2">
-                <button onClick={() => { setManualMode(false); setSelectedEmails([]); }}
-                  className={`flex-1 py-2 text-sm rounded-lg font-medium transition-colors ${!manualMode ? 'bg-[#C19A4A] text-black' : 'bg-[#0B1121] text-gray-400 border border-gray-700 hover:border-[#C19A4A]/50'}`}>
+              <div className="flex gap-2 flex-wrap">
+                <button onClick={() => { setManualMode(false); setEmailSegment('all'); setSelectedEmails([]); }}
+                  className={`flex-1 py-2 text-sm rounded-lg font-medium transition-colors min-w-[100px]
+                  ${!manualMode && emailSegment !== 'manual_entry'
+                    ? 'bg-[#C19A4A] text-black'
+                    : 'bg-[#0B1121] text-gray-400 border border-gray-700 hover:border-[#C19A4A]/50'}`}>
                   By Segment
                 </button>
-                <button onClick={() => setManualMode(true)}
-                  className={`flex-1 py-2 text-sm rounded-lg font-medium transition-colors ${manualMode ? 'bg-[#C19A4A] text-black' : 'bg-[#0B1121] text-gray-400 border border-gray-700 hover:border-[#C19A4A]/50'}`}>
+                <button onClick={() => { setManualMode(true); setEmailSegment('all'); }}
+                  className={`flex-1 py-2 text-sm rounded-lg font-medium transition-colors min-w-[100px]
+                  ${manualMode && emailSegment !== 'manual_entry'
+                    ? 'bg-[#C19A4A] text-black'
+                    : 'bg-[#0B1121] text-gray-400 border border-gray-700 hover:border-[#C19A4A]/50'}`}>
                   Select Manually
+                </button>
+                <button onClick={() => { setManualMode(false); setEmailSegment('manual_entry'); setSelectedEmails            ([]); }}
+                  className={`flex-1 py-2 text-sm rounded-lg font-medium transition-colors min-w-[100px]
+                  ${emailSegment === 'manual_entry'
+                    ? 'bg-[#C19A4A] text-black'
+                    : 'bg-[#0B1121] text-gray-400 border border-gray-700 hover:border-[#C19A4A]/50'}`}>
+                  Manual Entry
                 </button>
               </div>
             </div>
+
+            {/* Manual entry panel — only shown when Manual Entry mode is active */}
+            {emailSegment === 'manual_entry' && (() => {
+              const { valid, invalid } = parseManualEmails(manualEmailInput);
+              return (
+                <div className="bg-[#1A2332] rounded-xl border border-gray-700/50 p-4">
+                  <p className="text-xs text-gray-400 mb-3 font-semibold uppercase tracking-wide">
+                    Enter Email Addresses
+                  </p>
+
+                  <textarea
+                    value={manualEmailInput}
+                    onChange={e => setManualEmailInput(e.target.value)}
+                    rows={6}
+                    placeholder={
+                      'Type or paste email addresses here.\n' +
+                      'One per line, or separated by commas or semicolons.\n\n' +
+                      'Example:\njohn@company.com\njane@agency.com, partner@firm.io'
+                    }
+                    className="w-full bg-[#0B1121] border border-gray-700 rounded-lg px-4 py-3
+                      text-sm text-white placeholder-gray-600 focus:outline-none
+                      focus:border-[#C19A4A] resize-none font-mono"
+                  />
+
+                  {/* Live parse feedback */}
+                  <div className="mt-2 flex flex-wrap gap-2 items-center">
+                    {manualEmailInput.trim() && (
+                      <>
+                        <span className="text-xs bg-green-500/10 text-green-400
+                          border border-green-500/30 px-2 py-1 rounded-full">
+                          {valid.length} valid address{valid.length !== 1 ? 'es' : ''}
+                        </span>
+                        {invalid.length > 0 && (
+                          <span className="text-xs bg-red-500/10 text-red-400
+                            border border-red-500/30 px-2 py-1 rounded-full">
+                            {invalid.length} invalid
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {!manualEmailInput.trim() && (
+                      <span className="text-xs text-gray-600">
+                        Start typing to see live validation
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Show the invalid addresses so admin can fix them */}
+                  {invalid.length > 0 && (
+                    <div className="mt-2 bg-red-500/5 border border-red-500/20
+                      rounded-lg px-3 py-2">
+                      <p className="text-xs text-red-400 font-semibold mb-1">
+                        Fix these before sending:
+                      </p>
+                      {invalid.map((addr, i) => (
+                        <p key={i} className="text-xs font-mono text-red-300">{addr}</p>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Quick paste helpers */}
+                  <div className="mt-3 flex gap-2 flex-wrap">
+                    <button
+                      onClick={() => setManualEmailInput('')}
+                      className="text-xs text-gray-500 hover:text-red-400 underline"
+                    >
+                      Clear all
+                    </button>
+                    <span className="text-gray-700 text-xs">•</span>
+                    <span className="text-xs text-gray-600">
+                      Accepts: one per line • comma-separated • semicolon-separated
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Segment selector */}
             {!manualMode && (
@@ -934,26 +1097,46 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
                 Use {'{{name}}'} to personalise
               </p>
 
-              {/* Attachments */}
+              {/* Inline images */}
               <div className="mt-3">
-                <label className="flex items-center gap-2 w-fit px-3 py-2 rounded-lg
-                  bg-[#0B1121] border border-gray-700 text-xs text-gray-300
-                  hover:border-[#C19A4A] cursor-pointer transition-colors">
-                  <Plus size={14} /> Attach Image or Document
-                  <input type="file" multiple accept="image/*,.pdf,.doc,.docx"
-                    onChange={handleFileSelect} className="hidden" />
-                </label>
+                <p className="text-xs text-gray-400 mb-2">Insert image at:</p>
+                <div className="flex flex-wrap gap-2">
+                  <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg
+                    bg-[#0B1121] border border-gray-700 text-xs text-gray-300
+                    hover:border-[#C19A4A] cursor-pointer transition-colors">
+                    <Plus size={13} /> Cursor position
+                    <input type="file" multiple accept="image/*"
+                      onChange={handleImageInsert} className="hidden" />
+                  </label>
 
-                {emailAttachments.length > 0 && (
+                  {['top', 'middle', 'end'].map((pos) => (
+                    <label key={pos} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg
+                      bg-[#0B1121] border border-gray-700 text-xs text-gray-300 capitalize
+                      hover:border-[#C19A4A] cursor-pointer transition-colors">
+                      <Plus size={13} /> {pos}
+                      <input type="file" accept="image/*"
+                        onChange={(e) => {
+                          if (e.target.files[0]) insertImageAtPosition(e.target.files[0], pos);
+                          e.target.value = '';
+                        }} className="hidden" />
+                    </label>
+                  ))}
+                </div>
+
+                {emailImages.length > 0 && (
                   <div className="mt-2 space-y-1.5">
-                    {emailAttachments.map((file, i) => (
+                    {emailImages.map((img, i) => (
                       <div key={i} className="flex items-center justify-between
                         bg-[#0B1121] border border-gray-700 rounded-lg px-3 py-2">
-                        <span className="text-xs text-gray-300 truncate">
-                          {file.name} <span className="text-gray-500">
-                          ({(file.size/1024).toFixed(0)}KB)</span>
-                        </span>
-                        <button onClick={() => removeAttachment(i)}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img src={`data:${img.type};base64,${img.content}`}
+                            alt={img.name} className="w-8 h-8 rounded object-cover shrink-0" />
+                          <span className="text-xs text-gray-300 truncate">
+                            {img.name} <span className="text-gray-500">
+                            [[IMAGE:{i}]]</span>
+                          </span>
+                        </div>
+                        <button onClick={() => removeImagePlaceholder(i)}
                           className="text-gray-500 hover:text-red-400 shrink-0 ml-2">
                           <X size={14} />
                         </button>
