@@ -190,7 +190,8 @@ export const scanUserProofs = async (userId) => {
 const callClaudeForScan = async (extractedDocs) => {
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData?.session?.access_token;
-const prompt = [
+
+  const prompt = [
     `Analyze the following extracted text from a user's proofs and return a JSON object with:`,
     `"skills": array of strings (specific skills like "Community Management", "Solidity"),`,
     `"style": string describing tone and visual style,`,
@@ -416,10 +417,8 @@ const fetchLiveMarketContext = async () => {
       fetch(`${baseUrl}/api/v1/trends?limit=5`).then((r) => r.json()),
       fetch(`${baseUrl}/api/v1/news?limit=4`).then((r) => r.json()),
     ]);
-    // TEMPORARY DEBUG — remove after confirming
-console.log('[mini-me] insights count:', insights.length);
-console.log('[mini-me] market rates:', market.officialRates?.data?.length);
-console.log('[mini-me] market summary:', formatMarket(market));
+    // Debug removed: previous logs referenced undefined variables.
+
 
     return {
       officialRates: official.status === 'fulfilled' ? official.value : null,

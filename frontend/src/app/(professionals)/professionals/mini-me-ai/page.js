@@ -12,9 +12,11 @@ import { getChatHistory, chatWithAgent, subscribeToChatUpdates } from '@/utils/a
 import { getProfile } from '@/utils/profileApi';
 import { getUserProofs } from '@/utils/proofsApi';
 import { getDomainQuestionsProfessionals } from '@/utils/domainQuestionsApi';
+import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
 
 // ─── Time formatter ───────────────────────────────────────────────────────────
 const formatTime = (dateStr) => {
+
   if (!dateStr) return '';
   const date = new Date(dateStr);
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -138,9 +140,13 @@ function MiniThemAI() {
   const [domainQuestions, setDomainQuestions] = useState(null);
   const [loading, setLoading]                 = useState(true);
   const [sessionToken, setSessionToken]       = useState(null);
+  const [showPaywall, setShowPaywall]       = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paywallResetMeta, setPaywallResetMeta] = useState(null);
   const messagesEndRef                        = useRef(null);
   const messagesContainerRef                  = useRef(null);
   const subscriptionRef                       = useRef(null);
+
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -229,33 +235,123 @@ function MiniThemAI() {
     setSendingMessage(true);
 
     try {
-      // 1. Fetch credits safely using the correct user_id column
-      const localUserId = localStorage.getItem('user_id') || authUser?.id;
-      
-      const { data: profileRow, error: creditsErr } = await supabase
-        .from('profiles')
-        .select('credits')
-        .eq('user_id', localUserId)
-        .maybeSingle();
-
-      if (creditsErr && creditsErr.code !== 'PGRST116') {
-        console.error('Failed to fetch credits:', creditsErr);
+      const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
+      if (!resolvedUserId) {
+        console.error('[mini-me] Missing resolved user_id');
         setSendingMessage(false);
         return;
       }
 
-      const currentCredits = Number(profileRow?.credits ?? 0);
+      // 1) Lazy credit reset BEFORE any credit check/deduction
+      // We rely on `user_type` + hirer created_at when available from profile row.
+      // Notes:
+      // - professionals/talents reset to 15 daily at 00:00 UTC when last_credit_reset is before today 00:00 UTC
+      // - hirers get: if account < 2 months old and last_credit_reset is from a previous calendar month => reset to 20
+      // - hirers account >= 2 months => no reset
 
-      // 2. The Paywall Gate
-      if (currentCredits <= 0) {
-        console.warn('[mini-me] Credits depleted; stopping send and triggering paywall.');
+      const { data: profileRowForReset, error: resetErr } = await supabase
+        .from('profiles')
+        .select('user_type, credits, last_credit_reset, created_at')
+        .eq('user_id', resolvedUserId)
+        .maybeSingle();
+
+      if (resetErr && resetErr.code !== 'PGRST116') {
+        console.error('[mini-me] Failed to fetch profile for reset:', resetErr);
         setSendingMessage(false);
-        // Trigger your Phantom Wallet UI here!
-        // e.g., setShowPaywall(true);
-        return; 
+        return;
       }
 
-      // 3. Send the Message (This now bypasses the Edge Function paywall)
+      const userType = profileRowForReset?.user_type;
+      const lastCreditResetRaw = profileRowForReset?.last_credit_reset;
+      const creditsCurrentRaw = profileRowForReset?.credits;
+      const createdAtRaw = profileRowForReset?.created_at;
+
+      const now = new Date();
+      const todayUtcMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
+
+      const lastResetDate = lastCreditResetRaw ? new Date(lastCreditResetRaw) : null;
+      const hasLastReset = !!lastResetDate && !Number.isNaN(lastResetDate.getTime());
+
+      const shouldResetProfessionalsOrTalent =
+        (userType === 'professional' || userType === 'talent') &&
+        (!hasLastReset || lastResetDate < todayUtcMidnight);
+
+      const resetResultForPaywallMeta = { creditsResetTo: null, resetWhen: null };
+
+      if (shouldResetProfessionalsOrTalent) {
+        const { error: resetCreditsErr } = await supabase
+          .from('profiles')
+          .update({
+            credits: 15,
+            last_credit_reset: todayUtcMidnight.toISOString(),
+          })
+          .eq('user_id', resolvedUserId);
+
+        if (resetCreditsErr) {
+          console.warn('[mini-me] Professional/Talent reset failed:', resetCreditsErr);
+        } else {
+          resetResultForPaywallMeta.creditsResetTo = 15;
+          resetResultForPaywallMeta.resetWhen = todayUtcMidnight.toISOString();
+        }
+      } else if (userType === 'hirer') {
+        const createdAt = createdAtRaw ? new Date(createdAtRaw) : null;
+        const hasCreatedAt = !!createdAt && !Number.isNaN(createdAt.getTime());
+
+        const twoMonthsAgo = new Date(now.getTime() - 2 * 30 * 24 * 60 * 60 * 1000);
+        const accountYoungerThanTwoMonths = hasCreatedAt ? createdAt >= twoMonthsAgo : false;
+
+        const lastResetMonthKey = hasLastReset
+          ? `${lastResetDate.getUTCFullYear()}-${lastResetDate.getUTCMonth()}`
+          : null;
+
+        const currentMonthKey = `${now.getUTCFullYear()}-${now.getUTCMonth()}`;
+        const isPreviousCalendarMonth = hasLastReset && lastResetMonthKey && lastResetMonthKey !== currentMonthKey;
+
+        const shouldResetHirer = accountYoungerThanTwoMonths && isPreviousCalendarMonth;
+
+        if (shouldResetHirer) {
+          const monthResetAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+          const { error: resetCreditsErr } = await supabase
+            .from('profiles')
+            .update({
+              credits: 20,
+              last_credit_reset: monthResetAt.toISOString(),
+            })
+            .eq('user_id', resolvedUserId);
+
+          if (resetCreditsErr) {
+            console.warn('[mini-me] Hirer reset failed:', resetCreditsErr);
+          } else {
+            resetResultForPaywallMeta.creditsResetTo = 20;
+            resetResultForPaywallMeta.resetWhen = monthResetAt.toISOString();
+          }
+        }
+      }
+
+      // 2) Now fetch credits (post-reset) using the same user_id column
+      const { data: profileRow, error: creditsErr } = await supabase
+        .from('profiles')
+        .select('credits')
+        .eq('user_id', resolvedUserId)
+        .maybeSingle();
+
+      if (creditsErr && creditsErr.code !== 'PGRST116') {
+        console.error('[mini-me] Failed to fetch credits:', creditsErr);
+        setSendingMessage(false);
+        return;
+      }
+
+      const currentCredits = Number(profileRow?.credits ?? creditsCurrentRaw ?? 0);
+
+      // 3) The Paywall Gate
+      if (currentCredits <= 0) {
+        setPaywallResetMeta(resetResultForPaywallMeta);
+        setShowPaywall(true);
+        setSendingMessage(false);
+        return;
+      }
+
+      // 4) Send the Message (This now bypasses the Edge Function paywall)
       await chatWithAgent(
         agent.id,
         text,
@@ -265,11 +361,11 @@ function MiniThemAI() {
         { authLoading, user: authUser }
       );
 
-      // 4. Quietly Deduct 1 Credit
+      // 5) Deduct 1 credit (same resolvedUserId)
       const { error: deductErr } = await supabase
         .from('profiles')
         .update({ credits: currentCredits - 1 })
-        .eq('user_id', localUserId);
+        .eq('user_id', resolvedUserId);
 
       if (deductErr) {
         console.warn('[mini-me] Credit deduction failed but message was sent:', deductErr);
@@ -345,6 +441,86 @@ function MiniThemAI() {
         </div>
 
         <div className="relative z-10 max-w-3xl mx-auto px-4 flex flex-col flex-1 min-h-0 w-full">
+
+          {/* Paywall Modal */}
+          {showPaywall && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+              <div className="w-full max-w-md">
+                <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 shadow-2xl">
+                  <div className="bg-[#0d1020] rounded-[14px] p-6">
+                    <button
+                      onClick={() => setShowPaywall(false)}
+                      className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                      aria-label="Dismiss paywall"
+                    >
+                      <i className="fa-solid fa-xmark"></i>
+                    </button>
+
+                    <div className="flex items-start gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
+                        <i className="fa-solid fa-lock text-[#C19A4A]"></i>
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-white font-bold text-lg leading-tight">Credits exhausted</h3>
+                        <p className="text-gray-400 text-sm mt-1">
+                          Your Mini Me credits have hit zero. Top up to continue chatting.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#111625] rounded-xl border border-white/10 p-4 mb-4">
+                      <p className="text-gray-300 text-xs leading-relaxed">
+                        <span className="text-[#C19A4A] font-semibold">Reset schedule:</span>
+                        <br />
+                        Professionals &amp; talent: resets daily at <span className="font-mono">00:00 UTC</span>.
+                        <br />
+                        Hirers: resets monthly during the first <span className="font-mono">2 months</span>.
+                      </p>
+
+                      {paywallResetMeta?.creditsResetTo && paywallResetMeta?.resetWhen && (
+                        <p className="text-gray-400 text-[11px] mt-3 font-mono">
+                          Last reset applied: {new Date(paywallResetMeta.resetWhen).toISOString()} → credits = {paywallResetMeta.creditsResetTo}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setShowPaywall(false);
+                        setShowPaymentModal(true);
+                      }}
+                      className="w-full px-4 py-3.5 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all"
+                    >
+                      Top up with USDC
+                    </button>
+
+                    <button
+                      onClick={() => setShowPaywall(false)}
+                      className="w-full mt-3 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+                    >
+                      Not now
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <SolanaPaymentModal
+            isOpen={showPaymentModal}
+            onClose={() => {
+              setShowPaymentModal(false);
+            }}
+            onSuccess={() => {
+              setShowPaymentModal(false);
+              setShowPaywall(false);
+              setPaywallResetMeta(null);
+            }}
+            type="mini-me"
+            description="Mini Me credits top-up"
+          />
+
+
 
           {/* Back button */}
           <div className="py-3 shrink-0">
