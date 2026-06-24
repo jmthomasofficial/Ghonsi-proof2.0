@@ -36,8 +36,9 @@ const STATE = {
  * @param {boolean}  props.isOpen
  * @param {Function} props.onClose
  * @param {Function} props.onSuccess         - called with confirmed tx signature
- * @param {'request'|'upload'} props.type    - price tier
+ * @param {'request'|'upload'} props.type    - price tier (fallback)
  * @param {string}   [props.description]     - what this payment is for
+ * @param {bigint}   [props.amountOverride]  - optional USDT amount in smallest unit (6 decimals)
  */
 const SolanaPaymentModal = ({
     isOpen,
@@ -45,11 +46,16 @@ const SolanaPaymentModal = ({
     onSuccess,
     type = 'request',
     description,
+    amountOverride,
 }) => {
     const { publicKey, signTransaction, connected } = useWallet();
     const { connection } = useConnection();
 
-    const amount = PAYMENT_AMOUNTS[type] ?? PAYMENT_AMOUNTS.request;
+    const amount =
+        amountOverride !== undefined && amountOverride !== null
+            ? amountOverride
+            : (PAYMENT_AMOUNTS[type] ?? PAYMENT_AMOUNTS.request);
+
     const displayAmount = formatUsdt(amount);
     const defaultDesc = type === 'upload'
         ? `Proof upload — ${displayAmount} USDT`

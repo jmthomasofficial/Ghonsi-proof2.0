@@ -140,9 +140,33 @@ function MiniThemAI() {
   const [domainQuestions, setDomainQuestions] = useState(null);
   const [loading, setLoading]                 = useState(true);
   const [sessionToken, setSessionToken]       = useState(null);
-  const [showPaywall, setShowPaywall]       = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showPaywall, setShowPaywall]             = useState(false);
+  const [showPaymentModal, setShowPaymentModal]   = useState(false);
   const [paywallResetMeta, setPaywallResetMeta] = useState(null);
+
+  // Track which tier user selected before opening the Solana modal
+  const [selectedPackage, setSelectedPackage] = useState(null);
+
+  // Define your two treasury products
+  const TOPUP_PACKAGES = {
+    snack: {
+      credits: 5,
+      usdc: 0.5,
+      name: 'Quick Task Pack',
+      desc: '5 Mini Me Credits (Great for one quick proposal)',
+      // smallest unit (USDT has 6 decimals): 0.5 * 10^6
+      amountSmallest: BigInt(500000),
+    },
+    pro: {
+      credits: 50,
+      usdc: 5.0,
+      name: 'Pro Marketer Bundle',
+      desc: '50 Mini Me Credits (Best value, zero interruptions)',
+      // 5.0 * 10^6
+      amountSmallest: BigInt(5000000),
+    },
+  };
+
   const messagesEndRef                        = useRef(null);
   const messagesContainerRef                  = useRef(null);
   const subscriptionRef                       = useRef(null);
@@ -396,6 +420,39 @@ function MiniThemAI() {
     }
   };
 
+  const handleTopUpSuccess = async () => {
+    if (!selectedPackage) return;
+
+    try {
+      const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
+      if (!resolvedUserId) return;
+
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('credits')
+        .eq('user_id', resolvedUserId)
+        .single();
+
+      const currentCredits = Number(profileRow?.credits || 0);
+      const newCredits = currentCredits + selectedPackage.credits;
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ credits: newCredits })
+        .eq('user_id', resolvedUserId);
+
+      if (error) throw error;
+
+      setProfile(prev => ({ ...prev, credits: newCredits }));
+      setShowPaymentModal(false);
+      setShowPaywall(false);
+      setSelectedPackage(null);
+      setPaywallResetMeta(null);
+    } catch (err) {
+      console.error('[mini-me] Failed to credit account post-payment:', err);
+    }
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { 
       e.preventDefault(); 
@@ -567,9 +624,14 @@ function MiniThemAI() {
         <div className="w-full max-w-md">
           <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 shadow-2xl">
             <div className="bg-[#0d1020] rounded-[14px] p-6">
-              <button onClick={() => setShowPaywall(false)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors" aria-label="Dismiss paywall">
+              <button
+                onClick={() => setShowPaywall(false)}
+                className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Dismiss paywall"
+              >
                 <i className="fa-solid fa-xmark"></i>
               </button>
+
               <div className="flex items-start gap-3 mb-4">
                 <div className="w-10 h-10 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
                   <i className="fa-solid fa-lock text-[#C19A4A]"></i>
@@ -579,6 +641,7 @@ function MiniThemAI() {
                   <p className="text-gray-400 text-sm mt-1">Your Mini Me credits have hit zero. Top up to continue chatting.</p>
                 </div>
               </div>
+
               <div className="bg-[#111625] rounded-xl border border-white/10 p-4 mb-4">
                 <p className="text-gray-300 text-xs leading-relaxed">
                   <span className="text-[#C19A4A] font-semibold">Reset schedule:</span><br />
@@ -591,10 +654,56 @@ function MiniThemAI() {
                   </p>
                 )}
               </div>
-              <button onClick={() => { setShowPaywall(false); setShowPaymentModal(true); }} className="w-full px-4 py-3.5 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all">
-                Top up with USDC
-              </button>
-              <button onClick={() => setShowPaywall(false)} className="w-full mt-3 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors">
+
+              {/* Replace your single button with this 2-Option Grid */}
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                {/* Option A: The $0.50 Snack Pack */}
+                <button
+                  onClick={() => {
+                    setSelectedPackage(TOPUP_PACKAGES.snack);
+                    setShowPaywall(false);
+                    setShowPaymentModal(true);
+                  }}
+                  className="p-3.5 rounded-xl border border-white/10 bg-[#111625]/80 hover:bg-[#111625] hover:border-[#C19A4A]/50 transition-all text-left flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 group-hover:text-white transition-colors">
+                      Starter
+                    </span>
+                    <div className="text-white font-bold text-base mt-0.5">5 Credits</div>
+                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">0.50 USDC</div>
+                  </div>
+                  <div className="text-[10px] text-gray-500 mt-3">Perfect for a quick test</div>
+                </button>
+
+                {/* Option B: The $5.00 Pro Bundle */}
+                <button
+                  onClick={() => {
+                    setSelectedPackage(TOPUP_PACKAGES.pro);
+                    setShowPaywall(false);
+                    setShowPaymentModal(true);
+                  }}
+                  className="relative p-3.5 rounded-xl border border-[#C19A4A] bg-gradient-to-b from-[#C19A4A]/15 to-[#111625] hover:from-[#C19A4A]/25 transition-all text-left flex flex-col justify-between shadow-[0_0_15px_rgba(193,154,74,0.12)] cursor-pointer"
+                >
+                  <div className="absolute -top-2.5 right-3 bg-[#C19A4A] text-[#0B0F1B] text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide">
+                    Save 20%
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-[#C19A4A]">Power User</span>
+                    <div className="text-white font-bold text-base mt-0.5">50 Credits</div>
+                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">5.00 USDC</div>
+                  </div>
+                  <div className="text-[10px] text-gray-300 mt-3 font-medium">Zero interruptions</div>
+                </button>
+              </div>
+
+              <button
+                onClick={() => {
+                  setShowPaywall(false);
+                  setSelectedPackage(null);
+                }}
+                className="w-full mt-0 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+              >
                 Not now
               </button>
             </div>
@@ -605,13 +714,17 @@ function MiniThemAI() {
 
     <SolanaPaymentModal
       isOpen={showPaymentModal}
-      onClose={() => setShowPaymentModal(false)}
-      onSuccess={() => { setShowPaymentModal(false); setShowPaywall(false); setPaywallResetMeta(null); }}
-      type="mini-me"
-      description="Mini Me credits top-up"
+      onClose={() => {
+        setShowPaymentModal(false);
+        setSelectedPackage(null);
+      }}
+      onSuccess={handleTopUpSuccess}
+      type="request"
+      amountOverride={selectedPackage?.amountSmallest}
+      description={selectedPackage?.desc || "Mini Me Credits"}
     />
   </>
 );
 }
 
-export default MiniMeAI;
+export default MiniThemAI;
