@@ -147,23 +147,18 @@ function MiniThemAI() {
   // Track which tier user selected before opening the Solana modal
   const [selectedPackage, setSelectedPackage] = useState(null);
 
-  // Define your two treasury products
   const TOPUP_PACKAGES = {
     snack: {
       credits: 5,
-      usdc: 0.5,
+      usdtSmallestUnit: BigInt(500000), // 0.50 USDT at 6 decimals
       name: 'Quick Task Pack',
-      desc: '5 Mini Me Credits (Great for one quick proposal)',
-      // smallest unit (USDT has 6 decimals): 0.5 * 10^6
-      amountSmallest: BigInt(500000),
+      desc: '5 Mini Me Credits — great for one quick proposal',
     },
     pro: {
       credits: 50,
-      usdc: 5.0,
+      usdtSmallestUnit: BigInt(5000000), // 5.00 USDT at 6 decimals
       name: 'Pro Marketer Bundle',
-      desc: '50 Mini Me Credits (Best value, zero interruptions)',
-      // 5.0 * 10^6
-      amountSmallest: BigInt(5000000),
+      desc: '50 Mini Me Credits — best value, zero interruptions',
     },
   };
 
@@ -420,9 +415,8 @@ function MiniThemAI() {
     }
   };
 
-  const handleTopUpSuccess = async () => {
+  const handleTopUpSuccess = async (txSignature) => {
     if (!selectedPackage) return;
-
     try {
       const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
       if (!resolvedUserId) return;
@@ -431,9 +425,9 @@ function MiniThemAI() {
         .from('profiles')
         .select('credits')
         .eq('user_id', resolvedUserId)
-        .single();
+        .maybeSingle();
 
-      const currentCredits = Number(profileRow?.credits || 0);
+      const currentCredits = Number(profileRow?.credits ?? 0);
       const newCredits = currentCredits + selectedPackage.credits;
 
       const { error } = await supabase
@@ -441,15 +435,18 @@ function MiniThemAI() {
         .update({ credits: newCredits })
         .eq('user_id', resolvedUserId);
 
-      if (error) throw error;
+      if (error) {
+        console.error('[mini-me] Failed to add credits after payment:', error);
+        return;
+      }
 
-      setProfile(prev => ({ ...prev, credits: newCredits }));
+      console.log(`[mini-me] Topped up ${selectedPackage.credits} credits. New total: ${newCredits}`);
       setShowPaymentModal(false);
       setShowPaywall(false);
       setSelectedPackage(null);
       setPaywallResetMeta(null);
     } catch (err) {
-      console.error('[mini-me] Failed to credit account post-payment:', err);
+      console.error('[mini-me] Top-up success handler error:', err);
     }
   };
 
@@ -656,8 +653,7 @@ function MiniThemAI() {
               </div>
 
               {/* Replace your single button with this 2-Option Grid */}
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                {/* Option A: The $0.50 Snack Pack */}
+              <div className="grid grid-cols-2 gap-3 mb-3">
                 <button
                   onClick={() => {
                     setSelectedPackage(TOPUP_PACKAGES.snack);
@@ -667,16 +663,13 @@ function MiniThemAI() {
                   className="p-3.5 rounded-xl border border-white/10 bg-[#111625]/80 hover:bg-[#111625] hover:border-[#C19A4A]/50 transition-all text-left flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 group-hover:text-white transition-colors">
-                      Starter
-                    </span>
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 group-hover:text-white transition-colors">Starter</span>
                     <div className="text-white font-bold text-base mt-0.5">5 Credits</div>
-                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">0.50 USDC</div>
+                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">0.50 USDT</div>
                   </div>
-                  <div className="text-[10px] text-gray-500 mt-3">Perfect for a quick test</div>
+                  <div className="text-[10px] text-gray-500 mt-3">Perfect for a quick task</div>
                 </button>
 
-                {/* Option B: The $5.00 Pro Bundle */}
                 <button
                   onClick={() => {
                     setSelectedPackage(TOPUP_PACKAGES.pro);
@@ -686,12 +679,12 @@ function MiniThemAI() {
                   className="relative p-3.5 rounded-xl border border-[#C19A4A] bg-gradient-to-b from-[#C19A4A]/15 to-[#111625] hover:from-[#C19A4A]/25 transition-all text-left flex flex-col justify-between shadow-[0_0_15px_rgba(193,154,74,0.12)] cursor-pointer"
                 >
                   <div className="absolute -top-2.5 right-3 bg-[#C19A4A] text-[#0B0F1B] text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide">
-                    Save 20%
+                    Best Value
                   </div>
                   <div>
                     <span className="text-[10px] uppercase tracking-wider font-bold text-[#C19A4A]">Power User</span>
                     <div className="text-white font-bold text-base mt-0.5">50 Credits</div>
-                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">5.00 USDC</div>
+                    <div className="text-[#C19A4A] text-xs font-semibold mt-1">5.00 USDT</div>
                   </div>
                   <div className="text-[10px] text-gray-300 mt-3 font-medium">Zero interruptions</div>
                 </button>
@@ -720,8 +713,8 @@ function MiniThemAI() {
       }}
       onSuccess={handleTopUpSuccess}
       type="request"
-      amountOverride={selectedPackage?.amountSmallest}
-      description={selectedPackage?.desc || "Mini Me Credits"}
+      description={selectedPackage?.desc || 'Mini Me Credits top-up'}
+      amountOverride={selectedPackage?.usdtSmallestUnit ?? undefined}
     />
   </>
 );
