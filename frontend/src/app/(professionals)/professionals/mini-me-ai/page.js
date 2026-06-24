@@ -442,86 +442,6 @@ function MiniThemAI() {
 
         <div className="relative z-10 max-w-3xl mx-auto px-4 flex flex-col flex-1 min-h-0 w-full">
 
-          {/* Paywall Modal */}
-          {showPaywall && (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
-              <div className="w-full max-w-md">
-                <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 shadow-2xl">
-                  <div className="bg-[#0d1020] rounded-[14px] p-6">
-                    <button
-                      onClick={() => setShowPaywall(false)}
-                      className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-                      aria-label="Dismiss paywall"
-                    >
-                      <i className="fa-solid fa-xmark"></i>
-                    </button>
-
-                    <div className="flex items-start gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
-                        <i className="fa-solid fa-lock text-[#C19A4A]"></i>
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="text-white font-bold text-lg leading-tight">Credits exhausted</h3>
-                        <p className="text-gray-400 text-sm mt-1">
-                          Your Mini Me credits have hit zero. Top up to continue chatting.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="bg-[#111625] rounded-xl border border-white/10 p-4 mb-4">
-                      <p className="text-gray-300 text-xs leading-relaxed">
-                        <span className="text-[#C19A4A] font-semibold">Reset schedule:</span>
-                        <br />
-                        Professionals &amp; talent: resets daily at <span className="font-mono">00:00 UTC</span>.
-                        <br />
-                        Hirers: resets monthly during the first <span className="font-mono">2 months</span>.
-                      </p>
-
-                      {paywallResetMeta?.creditsResetTo && paywallResetMeta?.resetWhen && (
-                        <p className="text-gray-400 text-[11px] mt-3 font-mono">
-                          Last reset applied: {new Date(paywallResetMeta.resetWhen).toISOString()} → credits = {paywallResetMeta.creditsResetTo}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        setShowPaywall(false);
-                        setShowPaymentModal(true);
-                      }}
-                      className="w-full px-4 py-3.5 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all"
-                    >
-                      Top up with USDC
-                    </button>
-
-                    <button
-                      onClick={() => setShowPaywall(false)}
-                      className="w-full mt-3 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
-                    >
-                      Not now
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <SolanaPaymentModal
-            isOpen={showPaymentModal}
-            onClose={() => {
-              setShowPaymentModal(false);
-            }}
-            onSuccess={() => {
-              setShowPaymentModal(false);
-              setShowPaywall(false);
-              setPaywallResetMeta(null);
-            }}
-            type="mini-me"
-            description="Mini Me credits top-up"
-          />
-
-
-
           {/* Back button */}
           <div className="py-3 shrink-0">
             <button
@@ -640,9 +560,58 @@ function MiniThemAI() {
           .no-scrollbar::-webkit-scrollbar { display: none; }
           .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         `}</style>
+   </div>
+
+    {showPaywall && (
+      <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+        <div className="w-full max-w-md">
+          <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 shadow-2xl">
+            <div className="bg-[#0d1020] rounded-[14px] p-6">
+              <button onClick={() => setShowPaywall(false)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors" aria-label="Dismiss paywall">
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
+                  <i className="fa-solid fa-lock text-[#C19A4A]"></i>
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-white font-bold text-lg leading-tight">Credits exhausted</h3>
+                  <p className="text-gray-400 text-sm mt-1">Your Mini Me credits have hit zero. Top up to continue chatting.</p>
+                </div>
+              </div>
+              <div className="bg-[#111625] rounded-xl border border-white/10 p-4 mb-4">
+                <p className="text-gray-300 text-xs leading-relaxed">
+                  <span className="text-[#C19A4A] font-semibold">Reset schedule:</span><br />
+                  Professionals &amp; talent: resets daily at <span className="font-mono">00:00 UTC</span>.<br />
+                  Hirers: resets monthly during the first <span className="font-mono">2 months</span>.
+                </p>
+                {paywallResetMeta?.creditsResetTo && paywallResetMeta?.resetWhen && (
+                  <p className="text-gray-400 text-[11px] mt-3 font-mono">
+                    Last reset applied: {new Date(paywallResetMeta.resetWhen).toISOString()} → credits = {paywallResetMeta.creditsResetTo}
+                  </p>
+                )}
+              </div>
+              <button onClick={() => { setShowPaywall(false); setShowPaymentModal(true); }} className="w-full px-4 py-3.5 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all">
+                Top up with USDC
+              </button>
+              <button onClick={() => setShowPaywall(false)} className="w-full mt-3 px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white text-sm font-semibold hover:bg-white/10 transition-colors">
+                Not now
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-    </>
-  );
+    )}
+
+    <SolanaPaymentModal
+      isOpen={showPaymentModal}
+      onClose={() => setShowPaymentModal(false)}
+      onSuccess={() => { setShowPaymentModal(false); setShowPaywall(false); setPaywallResetMeta(null); }}
+      type="mini-me"
+      description="Mini Me credits top-up"
+    />
+  </>
+);
 }
 
-export default MiniThemAI;
+export default MiniMeAI;
