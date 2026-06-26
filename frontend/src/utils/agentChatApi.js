@@ -386,6 +386,13 @@ ${agent?.custom_instructions ? `Custom Instructions: ${agent.custom_instructions
 - Write as if you're speaking directly to someone in a professional conversation.
 - When the user asks you to act on their behalf (apply, draft, propose), do it immediately in first person without asking for permission.
 - When referencing live market data, weave it naturally into your advice rather than listing it as bullet points. Cite it like a practitioner who read the news this morning, not like a data dump.
+
+## PREMIUM DOCUMENT GENERATION
+When the user explicitly asks you to write, generate, create, or produce a full Resume, CV, Proposal, Pitch, or Report document, do NOT generate the full document in the chat response. Instead respond conversationally in 2-3 sentences acknowledging their specific request and what you will include based on their profile and verified proofs. At the very end of your response on a new line output exactly one of these tokens:
+[PREMIUM_ACTION: RESUME]
+[PREMIUM_ACTION: PROPOSAL]
+[PREMIUM_ACTION: REPORT]
+Only output this token for explicit full document requests. Never for general questions, advice, or partial help. Never output it more than once per response.
 `;
 };
 
@@ -448,8 +455,9 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
           userContext.domainQuestions,
           fullMarketContext
         )
+        
       : `You are a helpful AI assistant for Ghonsi Proof. You help users with their portfolio, proofs, and professional development. Be concise, friendly, and actionable.\n\n${fullMarketContext ? `LIVE NIGERIAN MARKET DATA:\n${fullMarketContext}` : ''}`;
-
+      
     // 6. Resolve JWT token safely (without throwing)
     let jwt = token;
     if (!jwt) {
@@ -492,19 +500,25 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     }
 
     const result = await response.json();
-    const rawResponse = result?.content?.[0]?.text || '';
-    const aiResponse = stripMarkdown(rawResponse);
-    // ─────────────────────────────────────────────────────────────────────
-    
-    // 8. Save AI response to database
-    await saveAgentMessage(userId, aiResponse, null, {
-      model: 'claude-haiku-4-5-20251001',
-      timestamp: new Date().toISOString(),
-      context_window: contextWindow
-    });
+    const rawResponse = result.content[0].text;
 
-    return aiResponse;
+// Extract premium action token before stripping
+const tokenMatch = rawResponse.match(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/i);
+const premiumAction = tokenMatch ? tokenMatch[1].toUpperCase() : null;
 
+// Strip token from displayed message
+const cleanResponse = rawResponse.replace(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/gi, '').trim();
+const aiResponse = stripMarkdown(cleanResponse);
+
+// Save clean message with premiumAction in metadata
+await saveAgentMessage(userId, aiResponse, null, {
+  model: 'claude-haiku-4-5-20251001',
+  timestamp: new Date().toISOString(),
+  context_window: contextWindow,
+  ...(premiumAction ? { premiumAction } : {})
+});
+
+return { message: aiResponse, premiumAction };
   } catch (error) {
     console.error('Error getting Claude response:', error);
     throw error;
@@ -514,8 +528,8 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
 export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null) => {
   try {
     await saveUserMessage(userId, message);
-    const response = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
-    return response;
+    const result = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
+return result;
   } catch (error) {
     console.error('Error in chat flow:', error);
     const status = error?.response?.status ?? error?.status;

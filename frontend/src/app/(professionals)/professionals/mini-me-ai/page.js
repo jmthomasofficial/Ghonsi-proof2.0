@@ -33,7 +33,7 @@ const SuggestionPill = ({ label, onClick }) => (
 );
 
 // ─── Chat message bubble ──────────────────────────────────────────────────────
-const MessageBubble = ({ msg, isFirstInGroup }) => {
+const MessageBubble = ({ msg, isFirstInGroup, onPremiumAction }) => {
   if (msg.message_type === 'agent') {
     return (
       <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -57,8 +57,25 @@ const MessageBubble = ({ msg, isFirstInGroup }) => {
           </div>
         </div>
         <div className="ml-8 mt-1">
-          <span className="text-[10px] text-gray-600">{msg.created_at ? formatTime(msg.created_at) : ''}</span>
-        </div>
+  <span className="text-[10px] text-gray-600">{msg.created_at ? formatTime(msg.created_at) : ''}</span>
+</div>
+
+{msg.metadata?.premiumAction && (
+  <div className="ml-8 mt-3">
+    <button
+      onClick={() => onPremiumAction?.(msg.metadata.premiumAction)}
+      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#C19A4A]/20 to-[#d9b563]/20 border border-[#C19A4A]/40 hover:border-[#C19A4A] hover:from-[#C19A4A]/30 hover:to-[#d9b563]/30 transition-all group"
+    >
+      <div className="w-5 h-5 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center shrink-0">
+        <Sparkles size={10} className="text-[#0B0F1B]" />
+      </div>
+      <span className="text-sm font-semibold text-[#C19A4A] group-hover:text-[#d9b563] transition-colors">
+        Generate Premium {msg.metadata.premiumAction.charAt(0) + msg.metadata.premiumAction.slice(1).toLowerCase()}
+        <span className="text-xs text-gray-400 font-normal ml-1">(4 credits)</span>
+      </span>
+    </button>
+  </div>
+)}
       </div>
     );
   }
@@ -371,14 +388,19 @@ function MiniThemAI() {
       }
 
       // 4) Send the Message (This now bypasses the Edge Function paywall)
-      await chatWithAgent(
-        agent.id,
-        text,
-        { profile, proofs, agent, domainQuestions },
-        walletContext,
-        sessionToken,
-        { authLoading, user: authUser }
-      );
+      const chatResult = await chatWithAgent(
+  agent.id,
+  text,
+  { profile, proofs, agent, domainQuestions },
+  walletContext,
+  sessionToken,
+  { authLoading, user: authUser }
+);
+
+if (chatResult?.premiumAction) {
+  console.log('[mini-me] Premium action detected:', chatResult.premiumAction);
+  // Canvas implementation in next step
+}
 
       // 5) Deduct 1 credit (same resolvedUserId)
       const { error: deductErr } = await supabase
@@ -557,7 +579,16 @@ function MiniThemAI() {
 
                 {chatHistory.map((msg, idx) => {
                   const isFirstInGroup = idx === 0 || chatHistory[idx - 1].message_type !== msg.message_type;
-                  return <MessageBubble key={msg.id || idx} msg={msg} isFirstInGroup={isFirstInGroup} />;
+                  return (
+  <MessageBubble
+    key={msg.id || idx}
+    msg={msg}
+    isFirstInGroup={isFirstInGroup}
+    onPremiumAction={(actionType) => {
+      console.log('[mini-me] Open Canvas for:', actionType);
+    }}
+  />
+);
                 })}
 
                 {sendingMessage && <TypingIndicator />}
