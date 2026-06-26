@@ -13,6 +13,7 @@ import { getProfile } from '@/utils/profileApi';
 import { getUserProofs } from '@/utils/proofsApi';
 import { getDomainQuestionsProfessionals } from '@/utils/domainQuestionsApi';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
+import PremiumCanvas from '@/components/shared/PremiumCanvas';
 
 // ─── Time formatter ───────────────────────────────────────────────────────────
 const formatTime = (dateStr) => {
@@ -161,6 +162,9 @@ function MiniThemAI() {
   const [showPaymentModal, setShowPaymentModal]   = useState(false);
   const [paywallResetMeta, setPaywallResetMeta] = useState(null);
 
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasActionType, setCanvasActionType] = useState(null);
+
   // Track which tier user selected before opening the Solana modal
   const [selectedPackage, setSelectedPackage] = useState(null);
 
@@ -256,6 +260,57 @@ function MiniThemAI() {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
     }
   }, [chatHistory, sendingMessage]);
+
+  const handleOpenCanvas = async (actionType) => {
+    try {
+      const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
+      if (!resolvedUserId) return;
+
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('credits')
+        .eq('user_id', resolvedUserId)
+        .single();
+
+      const currentCredits = Number(profileRow?.credits || 0);
+
+      if (currentCredits < 4) {
+        setPaywallResetMeta(null);
+        setShowPaywall(true);
+        return;
+      }
+
+      setCanvasActionType(actionType);
+      setCanvasOpen(true);
+    } catch (err) {
+      console.error('[canvas] Check failed:', err);
+    }
+  };
+
+  const handleCanvasSuccess = async () => {
+    try {
+      const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
+      if (!resolvedUserId) return;
+
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('credits')
+        .eq('user_id', resolvedUserId)
+        .single();
+
+      const currentCredits = Number(profileRow?.credits || 0);
+      const newBalance = Math.max(0, currentCredits - 4);
+
+      await supabase
+        .from('profiles')
+        .update({ credits: newBalance })
+        .eq('user_id', resolvedUserId);
+
+      setProfile(prev => ({ ...prev, credits: newBalance }));
+    } catch (err) {
+      console.error('[canvas] Deduction failed:', err);
+    }
+  };
 
   const handleSendMessage = async (text = chatMessage) => {
     // We added `text = chatMessage` so the main input bar works alongside the suggestion pills!
@@ -516,7 +571,7 @@ if (chatResult?.premiumAction) {
           />
         </div>
 
-        <div className="relative z-10 max-w-3xl mx-auto px-4 flex flex-col flex-1 min-h-0 w-full">
+        <div className={`relative z-10 px-4 flex flex-col flex-1 min-h-0 w-full transition-all duration-300 ${canvasOpen ? 'max-w-none lg:pr-[50%]' : 'max-w-3xl mx-auto'}`}>
 
           {/* Back button */}
           <div className="py-3 shrink-0">
@@ -584,9 +639,7 @@ if (chatResult?.premiumAction) {
     key={msg.id || idx}
     msg={msg}
     isFirstInGroup={isFirstInGroup}
-    onPremiumAction={(actionType) => {
-      console.log('[mini-me] Open Canvas for:', actionType);
-    }}
+    onPremiumAction={handleOpenCanvas}
   />
 );
                 })}
@@ -631,6 +684,22 @@ if (chatResult?.premiumAction) {
             </p>
           </div>
         </div>
+
+        <PremiumCanvas
+          isOpen={canvasOpen}
+          onClose={() => {
+            setCanvasOpen(false);
+            setCanvasActionType(null);
+          }}
+          onSuccess={handleCanvasSuccess}
+          actionType={canvasActionType}
+          profile={profile}
+          proofs={proofs}
+          domainQuestions={domainQuestions}
+          chatHistory={chatHistory}
+          sessionToken={sessionToken}
+          marketContext=""
+        />
 
         <style>{`
           @keyframes blob {
