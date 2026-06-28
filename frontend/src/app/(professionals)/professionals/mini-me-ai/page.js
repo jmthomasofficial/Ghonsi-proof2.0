@@ -165,6 +165,9 @@ function MiniThemAI() {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasActionType, setCanvasActionType] = useState(null);
 
+  // Chat sidebar (UI-only state; does not affect sending/paywall/canvas logic)
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   // Track which tier user selected before opening the Solana modal
   const [selectedPackage, setSelectedPackage] = useState(null);
 
@@ -569,117 +572,261 @@ if (chatResult?.premiumAction) {
           />
         </div>
 
-        <div className={`relative z-10 px-4 flex flex-col flex-1 min-h-0 w-full transition-all duration-300 ${canvasOpen ? 'max-w-none lg:pr-[50%]' : 'max-w-3xl mx-auto'}`}>
-
-          {/* Back button */}
-          <div className="py-3 shrink-0">
-            <button
-              onClick={() => router.push('/professionals/mini-me-control')}
-              className="inline-flex items-center text-[#C19A4A] text-sm hover:underline gap-1"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to Control Panel
-            </button>
-          </div>
-
-          {/* Messages container */}
+        <div className="relative z-10 px-4 flex flex-1 min-h-0 w-full transition-all duration-300">
+          {/* Mobile drawer backdrop */}
           <div
-            className="flex-1 overflow-y-auto min-h-0"
-            ref={messagesContainerRef}
-          >
-            {chatHistory.length === 0 ? (
-              <div className="min-h-full flex flex-col items-center justify-center text-center px-2">
-                <div className="relative mb-8">
-                  <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] blur-2xl opacity-30" />
-                  <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center">
-                    <Sparkles size={32} strokeWidth={1.5} className="text-[#0B0F1B]" />
-                  </div>
-                </div>
-              <h1 className="text-3xl font-bold text-white mb-2">Mini Me</h1>
-                <p className="text-gray-400 text-sm mb-10">
-                  Your AI-powered Mini Me — trained on your verified proofs
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-lg mb-8">
-                  {SUGGESTIONS.map((suggestion, index) => (
-                    <button
-                      key={index}
-                      onClick={() => handleSendMessage(suggestion)}
-                      className="text-left p-4 rounded-xl border border-white/10 bg-[#111625]/80 hover:border-[#C19A4A]/30 hover:bg-[#111625] transition-all group"
-                    >
-                      <p className="text-sm text-gray-300 group-hover:text-white transition-colors">
-                        {suggestion}
-                      </p>
-                      <ChevronRight size={14} className="text-gray-600 group-hover:text-[#C19A4A] mt-2 transition-colors" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-5 py-2">
-                <div className="flex items-center justify-center py-2">
-                  <div className="flex items-center gap-2">
-                    <div className="relative w-6 h-6 flex items-center justify-center">
-                        <Player
-                        autoplay
-                        loop
-                        src="/assets/animations/lottie_transparent.json"
-                        style={{ width: 100, height: 100 }}
-                        />
+            className={`fixed inset-0 z-[60] lg:hidden transition-opacity ${sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+            onClick={() => setSidebarOpen(false)}
+          />
+
+          {/* Desktop Sidebar */}
+          <aside className="hidden lg:flex lg:w-[330px] xl:w-[360px] shrink-0">
+            <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 w-full">
+              <div className="bg-[#111625] rounded-2xl border border-white/10 h-[100dvh] overflow-hidden flex flex-col">
+                <div className="p-4 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
+                      <Sparkles size={16} className="text-[#C19A4A]" />
                     </div>
-                    <span className="text-m text-[#C19A4A] font-semibold">Mini Me</span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">Mini Me</div>
+                      <div className="text-[11px] text-gray-400 truncate">Resume • Reports • 4-credit work</div>
+                    </div>
                   </div>
                 </div>
 
-                {chatHistory.map((msg, idx) => {
-                  const isFirstInGroup = idx === 0 || chatHistory[idx - 1].message_type !== msg.message_type;
-                  return (
-  <MessageBubble
-    key={msg.id || idx}
-    msg={msg}
-    isFirstInGroup={isFirstInGroup}
-    onPremiumAction={handleOpenCanvas}
-  />
-);
-                })}
+                <div className="border-t border-white/10 my-4" />
 
-                {sendingMessage && <TypingIndicator />}
-                <div ref={messagesEndRef} />
+                <div className="px-4 space-y-3 overflow-y-auto">
+                  <div className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold">Chats</div>
 
-                {chatHistory.length < 3 && (
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 justify-center">
-                    {SUGGESTIONS.map(s => (
-                      <SuggestionPill key={s} label={s} onClick={() => handleSendMessage(s)} />
-                    ))}
+                  <button
+                    className="w-full text-left rounded-xl px-3 py-2 bg-white/5 border border-white/10 hover:border-[#C19A4A]/40 hover:bg-[#C19A4A]/10 transition-all"
+                    type="button"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm text-white font-semibold truncate">Main Conversation</span>
+                      <span className="text-[10px] text-[#C19A4A] font-bold">Live</span>
+                    </div>
+                    <div className="text-[11px] text-gray-400 mt-1 truncate">Draft & improve using proofs</div>
+                  </button>
+
+                  <div className="rounded-xl px-3 py-2 bg-[#0B0F1B] border border-white/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-gray-400">Premium generation</span>
+                      <span className="text-[11px] text-[#C19A4A] font-semibold">4 credits</span>
+                    </div>
+                    <div className="mt-3 text-[11px] text-gray-400 leading-relaxed">
+                      Resume, report & document refinement actions.
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
 
-          {/* Input Bar */}
-          <div className="py-3 shrink-0">
-            <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500">
-              <div className="bg-[#111625] rounded-2xl flex items-center gap-3 px-4 py-3">
-                <input
-                  type="text"
-                  value={chatMessage}
-                  onChange={e => setChatMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Message Mini Me..."
-                  className="flex-1 bg-transparent text-sm text-white placeholder:text-gray-500 focus:outline-none"
-                />
-                <button
-                  onClick={() => handleSendMessage()}
-                  disabled={!chatMessage.trim() || sendingMessage}
-                  className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center text-[#0B0F1B] hover:from-[#d9b563] hover:to-[#C19A4A] hover:shadow-[0_0_14px_rgba(193,154,74,0.5)] transition-all active:scale-[0.95] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                >
-                  <Send size={15} strokeWidth={2} />
-                </button>
+                <div className="mt-auto p-4 border-t border-white/10 text-[11px] text-gray-400">
+                  Tip: use suggestions for faster prompts.
+                </div>
               </div>
             </div>
-            <p className="text-center text-xs text-gray-600 mt-2">
-              Mini Me can make mistakes. Verify important information.
-            </p>
+          </aside>
+
+          {/* Mobile Drawer */}
+          <aside
+            className={`lg:hidden fixed left-0 top-0 z-[80] h-[100dvh] w-[86%] max-w-[340px] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 h-full">
+              <div className="bg-[#111625] rounded-2xl border border-white/10 h-full overflow-hidden flex flex-col">
+                <div className="p-4 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#C19A4A]/15 border border-[#C19A4A]/30 flex items-center justify-center shrink-0">
+                      <Sparkles size={16} className="text-[#C19A4A]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">Mini Me</div>
+                      <div className="text-[11px] text-gray-400 truncate">Chats</div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setSidebarOpen(false)}
+                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-300 hover:bg-white/10 transition-colors"
+                    aria-label="Close sidebar"
+                    type="button"
+                  >
+                    <ChevronRight size={16} className="rotate-180" />
+                  </button>
+                </div>
+
+                <div className="border-t border-white/10 my-4" />
+
+                <div className="px-4 space-y-3 overflow-y-auto">
+                  <div className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold">Conversations</div>
+
+                  <button
+                    className="w-full text-left rounded-xl px-3 py-2 bg-white/5 border border-white/10 hover:border-[#C19A4A]/40 hover:bg-[#C19A4A]/10 transition-all"
+                    type="button"
+                    onClick={() => setSidebarOpen(false)}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm text-white font-semibold truncate">Main Conversation</span>
+                      <span className="text-[10px] text-[#C19A4A] font-bold">Live</span>
+                    </div>
+                    <div className="text-[11px] text-gray-400 mt-1 truncate">Resume • Reports • 4-credit work</div>
+                  </button>
+
+                  <div className="rounded-xl px-3 py-2 bg-[#0B0F1B] border border-white/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-gray-400">Premium generation</span>
+                      <span className="text-[11px] text-[#C19A4A] font-semibold">4 credits</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-auto p-4 border-t border-white/10 text-[11px] text-gray-400">
+                  Tap outside to close.
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Chat Column */}
+          <div className="flex-1 min-h-0 flex flex-col lg:pl-0">
+            {/* Top row */}
+            <div className="py-3 shrink-0 flex items-center justify-between gap-3">
+              <div>
+                <button
+                  onClick={() => router.push('/professionals/mini-me-control')}
+                  className="inline-flex items-center text-[#C19A4A] text-sm hover:underline gap-1"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back to Control Panel
+                </button>
+              </div>
+
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 text-sm text-[#C19A4A] hover:underline px-2 py-1"
+                type="button"
+              >
+                <ChevronRight size={16} className="rotate-180" />
+                Chats
+              </button>
+            </div>
+
+            {/* Chat surface (card-like) */}
+            <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 flex-1 min-h-0 overflow-hidden">
+              <div className="bg-[#111625] rounded-2xl border border-white/10 h-full overflow-hidden flex flex-col">
+                {/* Messages container */}
+                <div
+                  className="flex-1 overflow-y-auto min-h-0"
+                  ref={messagesContainerRef}
+                >
+                  {chatHistory.length === 0 ? (
+                    <div className="min-h-full flex flex-col items-center justify-center text-center px-2 py-10">
+                      <div className="relative mb-8">
+                        <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] blur-2xl opacity-30" />
+                        <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center">
+                          <Sparkles size={32} strokeWidth={1.5} className="text-[#0B0F1B]" />
+                        </div>
+                      </div>
+
+                      <h1 className="text-3xl font-bold text-white mb-2">Mini Me</h1>
+                      <p className="text-gray-400 text-sm mb-10">
+                        Your AI-powered Mini Me — trained on your verified proofs
+                      </p>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-lg mb-8">
+                        {SUGGESTIONS.map((suggestion, index) => (
+                          <button
+                            key={index}
+                            onClick={() => handleSendMessage(suggestion)}
+                            className="text-left p-4 rounded-xl border border-white/10 bg-[#111625]/80 hover:border-[#C19A4A]/30 hover:bg-[#111625] transition-all group"
+                            type="button"
+                          >
+                            <p className="text-sm text-gray-300 group-hover:text-white transition-colors">
+                              {suggestion}
+                            </p>
+                            <ChevronRight size={14} className="text-gray-600 group-hover:text-[#C19A4A] mt-2 transition-colors" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-5 py-2">
+                      <div className="flex items-center justify-center py-2">
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-6 h-6 flex items-center justify-center">
+                            <Player
+                              autoplay
+                              loop
+                              src="/assets/animations/lottie_transparent.json"
+                              style={{ width: 100, height: 100 }}
+                            />
+                          </div>
+                          <span className="text-m text-[#C19A4A] font-semibold">Mini Me</span>
+                        </div>
+                      </div>
+
+                      {chatHistory.map((msg, idx) => {
+                        const isFirstInGroup =
+                          idx === 0 || chatHistory[idx - 1].message_type !== msg.message_type;
+                        return (
+                          <MessageBubble
+                            key={msg.id || idx}
+                            msg={msg}
+                            isFirstInGroup={isFirstInGroup}
+                            onPremiumAction={handleOpenCanvas}
+                          />
+                        );
+                      })}
+
+                      {sendingMessage && <TypingIndicator />}
+                      <div ref={messagesEndRef} />
+
+                      {chatHistory.length < 3 && (
+                        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 justify-center">
+                          {SUGGESTIONS.map((s) => (
+                            <SuggestionPill
+                              key={s}
+                              label={s}
+                              onClick={() => handleSendMessage(s)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Input Bar (pinned) */}
+                <div className="py-3 shrink-0 border-t border-white/10">
+                  <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 mx-4 mb-2">
+                    <div className="bg-[#111625] rounded-2xl flex items-center gap-3 px-4 py-3">
+                      <input
+                        type="text"
+                        value={chatMessage}
+                        onChange={(e) => setChatMessage(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder="Message Mini Me..."
+                        className="flex-1 bg-transparent text-sm text-white placeholder:text-gray-500 focus:outline-none"
+                      />
+                      <button
+                        onClick={() => handleSendMessage()}
+                        disabled={!chatMessage.trim() || sendingMessage}
+                        className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center text-[#0B0F1B] hover:from-[#d9b563] hover:to-[#C19A4A] hover:shadow-[0_0_14px_rgba(193,154,74,0.5)] transition-all active:scale-[0.95] disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                        type="button"
+                      >
+                        <Send size={15} strokeWidth={2} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-center text-xs text-gray-600">
+                    Mini Me can make mistakes. Verify important information.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
