@@ -448,8 +448,7 @@ function MiniThemAI() {
   text,
   { profile, proofs, agent, domainQuestions },
   walletContext,
-  sessionToken,
-  { authLoading, user: authUser }
+  sessionToken
 );
 
 if (chatResult?.premiumAction) {
@@ -479,8 +478,7 @@ if (chatResult?.premiumAction) {
               text,
               { profile, proofs, agent, domainQuestions },
               walletContext,
-              sessionToken,
-              { authLoading, user: authUser }
+              sessionToken
             );
           }
         } catch (e) {
