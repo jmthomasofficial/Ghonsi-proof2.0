@@ -409,7 +409,7 @@ const stripMarkdown = (text) => {
     .trim();
 };
 
-export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null, token = null) => {
+export const getClaudeResponse = async (userId, userMessage, contextWindow = 10, userContext = null, wallet = null, token = null, sessionId = null) => {
   try {
     // 1. Get recent conversation context
     const recentMessages = await getRecentContext(userId, contextWindow);
@@ -510,8 +510,8 @@ const premiumAction = tokenMatch ? tokenMatch[1].toUpperCase() : null;
 const cleanResponse = rawResponse.replace(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/gi, '').trim();
 const aiResponse = stripMarkdown(cleanResponse);
 
-// Save clean message with premiumAction in metadata
-await saveAgentMessage(userId, aiResponse, null, {
+ // Save clean message with premiumAction in metadata
+await saveAgentMessage(userId, aiResponse, sessionId, {
   model: 'claude-haiku-4-5-20251001',
   timestamp: new Date().toISOString(),
   context_window: contextWindow,
@@ -525,22 +525,22 @@ return { message: aiResponse, premiumAction };
   }
 };
 
-export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null) => {
+export const chatWithAgent = async (userId, message, userContext = null, wallet = null, token = null, sessionId = null) => {
   try {
-    await saveUserMessage(userId, message);
-    const result = await getClaudeResponse(userId, message, 10, userContext, wallet, token);
-return result;
+    await saveUserMessage(userId, message, sessionId);
+    const result = await getClaudeResponse(userId, message, 10, userContext, wallet, token, sessionId);
+    return result;
   } catch (error) {
     console.error('Error in chat flow:', error);
     const status = error?.response?.status ?? error?.status;
     if (status === 402) {
       const errorMsg = 'Payment required to continue. Please complete the wallet prompt.';
-      await saveAgentMessage(userId, errorMsg, null, { error: true, paymentRequired: true });
+      await saveAgentMessage(userId, errorMsg, sessionId, { error: true, paymentRequired: true });
       throw error;
     }
 
     const errorMsg = 'Sorry, I encountered an error. Please try again.';
-    await saveAgentMessage(userId, errorMsg, null, { error: true });
+    await saveAgentMessage(userId, errorMsg, sessionId, { error: true });
     throw error;
   }
 };

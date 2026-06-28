@@ -8,12 +8,17 @@ import { supabase } from '@/lib/supabaseClient';
 import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getUserAgent } from '@/utils/miniMeApi';
 import { Player } from '@lottiefiles/react-lottie-player';
-import { getChatHistory, chatWithAgent, subscribeToChatUpdates } from '@/utils/agentChatApi';
+import {
+  getChatHistory,
+  chatWithAgent,
+  subscribeToChatUpdates,
+  getUserSessions,
+  getSessionHistory,
+} from '@/utils/agentChatApi';
 import { getProfile } from '@/utils/profileApi';
 import { getUserProofs } from '@/utils/proofsApi';
 import { getDomainQuestionsProfessionals } from '@/utils/domainQuestionsApi';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
-import PremiumCanvas from '@/components/shared/PremiumCanvas';
 
 // ─── Time formatter ───────────────────────────────────────────────────────────
 const formatTime = (dateStr) => {
@@ -165,11 +170,27 @@ function MiniThemAI() {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasActionType, setCanvasActionType] = useState(null);
 
-  // Chat sidebar (UI-only state; does not affect sending/paywall/canvas logic)
+  // Chat sidebar (now session-based)
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Session/thread state 
+  const [sessions, setSessions] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState(null);
 
   // Track which tier user selected before opening the Solana modal
   const [selectedPackage, setSelectedPackage] = useState(null);
+
+  const initialScrollDoneRef = useRef(false);
+
+  const scrollToBottom = (behavior = 'auto') => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior, block: 'end' });
+      return;
+    }
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
+  };
 
   const TOPUP_PACKAGES = {
     snack: {
@@ -259,9 +280,17 @@ function MiniThemAI() {
   }, [agent]);
 
   useEffect(() => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
-    }
+    if (!messagesContainerRef.current) return;
+
+    // Always scroll after render settles
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!initialScrollDoneRef.current) {
+          initialScrollDoneRef.current = true;
+        }
+        scrollToBottom('auto');
+      });
+    });
   }, [chatHistory, sendingMessage]);
 
   const handleOpenCanvas = async (actionType) => {
