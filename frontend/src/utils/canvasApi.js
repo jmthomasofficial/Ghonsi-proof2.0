@@ -106,7 +106,9 @@ ${instruction.sections}
 - Use Nigerian market context naturally — naira (₦), local platforms (WhatsApp, Instagram, Twitter), local brands
 - Tone: ${instruction.tone}
 - Length: comprehensive but not padded — every sentence must earn its place
-- NEVER use markdown asterisks or hashes in the output — use clean plain text with clear section labels in CAPS followed by a colon
+- CRITICAL FORMATTING RULE: Do NOT use any markdown whatsoever. No #, ##, ###. No *, **, _. No backticks. No > blockquotes. Zero markdown characters of any kind.
+- Section labels must be written in PLAIN ALL CAPS followed by a colon and nothing else. Example: PROFESSIONAL SUMMARY: not ## Professional Summary
+- The output will be parsed line by line. Any markdown character will break the rendering. Write as if you are typing in a plain text editor with no formatting support.
 - This document will be rendered in a premium canvas — write it to impress
 
 Generate the complete ${instruction.title} now:`;
