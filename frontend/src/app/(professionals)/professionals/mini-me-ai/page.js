@@ -19,6 +19,7 @@ import { getProfile } from '@/utils/profileApi';
 import { getUserProofs } from '@/utils/proofsApi';
 import { getDomainQuestionsProfessionals } from '@/utils/domainQuestionsApi';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
+import PremiumCanvas from '@/components/shared/PremiumCanvas';
 
 // ─── Time formatter ───────────────────────────────────────────────────────────
 const formatTime = (dateStr) => {
