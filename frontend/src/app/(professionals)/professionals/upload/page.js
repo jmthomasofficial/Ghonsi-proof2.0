@@ -16,7 +16,7 @@ import TransactionSignerModal from '@/components/shared/TransactionSignerModal';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import './upload.css';
-
+import { rewriteSummary } from '@/utils/agentChatApi.js';
 
 function Upload() {
   const { publicKey, connected, connectWallet } = useWallet();
@@ -49,6 +49,7 @@ function Upload() {
   const [loading, setLoading] = useState(true);
   const [showSmartTagModal, setShowSmartTagModal] = useState(false);
   const [suggestedTags, setSuggestedTags] = useState([]);
+  const [isRewriting, setIsRewriting] = useState(false);
 
   // Transaction modal state
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -85,10 +86,6 @@ function Upload() {
 
 
 
-
-
-
-
   const dropdownRef = useRef(null);
   const referenceFileInputRef = useRef(null);
   const tagPlaceholderIntervalRef = useRef(null);
@@ -110,6 +107,24 @@ function Upload() {
       }
     );
   };
+
+  const handleRewriteWithAI = async () => {
+  if (!summary.trim() && !proofName.trim()) {
+    addToast('Add a proof name or summary first so AI has something to work with.', 'info');
+    return;
+  }
+  try {
+    setIsRewriting(true);
+    const rewritten = await rewriteSummary(proofName, proofType, summary);
+    setSummary(rewritten);
+    addToast('Summary rewritten by AI!', 'success');
+  } catch (err) {
+    console.error('[rewrite]', err);
+    addToast('Rewrite failed — try again.', 'error');
+  } finally {
+    setIsRewriting(false);
+  }
+};
 
   // Generate smart tag suggestions based on extracted data
   const generateSmartTagSuggestions = (extractedData) => {
@@ -1533,12 +1548,16 @@ function Upload() {
                     />
                     <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
                       <button
-                        type="button"
-                        className="text-[#C19A4A] text-xs font-semibold hover:text-[#d9b563] transition-colors flex items-center gap-1.5"
-                        onClick={() => addToast('AI Rewrite coming soon!', 'info')}
-                      >
-                        <i className="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
-                        Rewrite with AI
+                         type="button"
+                         className="text-[#C19A4A] text-xs font-semibold hover:text-[#d9b563] transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                         onClick={handleRewriteWithAI}
+                         disabled={isRewriting}
+                        >
+                        {isRewriting ? (
+                        <><i className="fa-solid fa-spinner fa-spin text-[10px]"></i> Rewriting...</>
+                        ) : (
+                        <><i className="fa-solid fa-wand-magic-sparkles text-[10px]"></i> Rewrite with AI</>
+                        )}
                       </button>
                       <span className={`text-[10px] font-mono tracking-wider ${summary.length >= 1000 ? 'text-red-400' : 'text-gray-500'}`}>
                         {summary.length}/1000

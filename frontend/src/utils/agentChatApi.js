@@ -598,3 +598,47 @@ export const getUserSessions = async (userId) => {
     throw error;
   }
 };
+
+// utils/rewriteApi.js
+export const rewriteSummary = async (proofName, proofType, summary) => {
+  const { data: { session } } = await supabase.auth.getSession();
+  const jwt = session?.access_token;
+
+  const claudeUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/claude-chat`;
+
+  const response = await fetch(claudeUrl, {
+    method: 'POST',
+    headers: {
+      ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+      apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 500,
+      system: `You are a professional career writer. 
+Rewrite the user's proof summary to be clear, impactful, and result-focused.
+Write in first person. Keep it under 200 words.
+Focus on what was done, the challenge, and measurable results.
+Return ONLY the rewritten summary text — no preamble, no labels, no quotes.`,
+      messages: [
+        {
+          role: 'user',
+          content: `Proof Name: ${proofName || 'Untitled'}
+Proof Type: ${proofType || 'General'}
+Current Summary: ${summary || '(empty)'}
+
+Rewrite this summary to be more professional and impactful.`
+        }
+      ]
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`Rewrite failed (${response.status}): ${err}`);
+  }
+
+  const result = await response.json();
+  return result.content?.[0]?.text?.trim() || '';
+};
