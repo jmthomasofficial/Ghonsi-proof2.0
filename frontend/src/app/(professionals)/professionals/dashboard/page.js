@@ -486,34 +486,6 @@ const ProofItem = ({ proof, onClick }) => {
   );
 };
 
-// ─── Recent Proofs ────────────────────────────────────────────────────────────
-const RecentProofs = ({ proofs, onProofClick }) => {
-  const router = useRouter();
-  return (
-    <div className="space-y-3">
-      <div className="flex justify-between items-center px-1">
-        <SectionTitle>Recent Proofs</SectionTitle>
-        <button onClick={() => router.push('/professionals/portfolio')} className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors">
-          View All
-        </button>
-      </div>
-      <div className="space-y-2.5">
-        {proofs && proofs.length > 0 ? (
-          proofs.slice(0, 3).map((proof) => (
-            <ProofItem key={proof.id} proof={proof} onClick={onProofClick} />
-          ))
-        ) : (
-          <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-white/10 to-transparent">
-            <div className="bg-[#111625] rounded-xl p-6 text-center">
-              <p className="text-sm text-gray-400">No proofs yet. Upload your first proof!</p>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
 // ─── Action Button ────────────────────────────────────────────────────────────
 const ActionButton = ({ icon: Icon, label, onClick }) => (
   <button
@@ -524,6 +496,38 @@ const ActionButton = ({ icon: Icon, label, onClick }) => (
     <span className="tracking-wide text-center leading-tight">{label}</span>
   </button>
 );
+
+// ─── Quick Actions ────────────────────────────────────────────────────────────
+const QuickActions = ({ userId }) => {
+  const router = useRouter();
+  return (
+    <div className="space-y-3">
+      <div className="px-1"><SectionTitle>Quick Actions</SectionTitle></div>
+      <div className="relative p-[2px] rounded-2xl bg-gradient-to-r from-[#C19A4A] via-[#d9b563] to-blue-500">
+        <div className="bg-[#111625] rounded-2xl p-5">
+          <div className="grid grid-cols-2 gap-3">
+            <ActionButton icon={Plus} label="Upload Proof" onClick={() => router.push('/professionals/upload')} />
+            <ActionButton icon={Briefcase} label="View Portfolio" onClick={() => router.push('/professionals/portfolio')} />
+            <ActionButton
+              icon={Share2}
+              label="View Public Profile"
+              onClick={() => {
+                if (userId) router.push(`/professionals/portfolio?id=${userId}`);
+                else router.push('/professionals/portfolio');
+              }}
+            />
+            <ActionButton
+              icon={Settings}
+              label="Complete Profile"
+              onClick={() => router.push('/professionals/create-profile')}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 // ─── My Mini-Me ───────────────────────────────────────────────────────────────
 const MyMiniMe = () => {
@@ -567,36 +571,34 @@ const MyMiniMe = () => {
   );
 };
 
-// ─── Quick Actions ────────────────────────────────────────────────────────────
-const QuickActions = ({ userId }) => {
+// ─── Recent Proofs ────────────────────────────────────────────────────────────
+const RecentProofs = ({ proofs, onProofClick }) => {
   const router = useRouter();
   return (
     <div className="space-y-3">
-      <div className="px-1"><SectionTitle>Quick Actions</SectionTitle></div>
-      <div className="relative p-[2px] rounded-2xl bg-gradient-to-r from-[#C19A4A] via-[#d9b563] to-blue-500">
-        <div className="bg-[#111625] rounded-2xl p-5">
-          <div className="grid grid-cols-2 gap-3">
-            <ActionButton icon={Plus} label="Upload Proof" onClick={() => router.push('/professionals/upload')} />
-            <ActionButton icon={Briefcase} label="View Portfolio" onClick={() => router.push('/professionals/portfolio')} />
-            <ActionButton
-              icon={Share2}
-              label="View Public Profile"
-              onClick={() => {
-                if (userId) router.push(`/professionals/portfolio?id=${userId}`);
-                else router.push('/professionals/portfolio');
-              }}
-            />
-            <ActionButton
-              icon={Settings}
-              label="Complete Profile"
-              onClick={() => router.push('/professionals/create-profile')}
-            />
-          </div>
-        </div>
+      <div className="flex justify-between items-center px-1">
+        <SectionTitle>Recent Proofs</SectionTitle>
+        <button onClick={() => router.push('/professionals/portfolio')} className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors">
+          View All
+        </button>
+      </div>
+      <div className="space-y-2.5">
+        {proofs && proofs.length > 0 ? (
+          proofs.slice(0, 3).map((proof) => (
+            <ProofItem key={proof.id} proof={proof} onClick={onProofClick} />
+          ))
+        ) : (
+          <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-white/10 to-transparent">
+            <div className="bg-[#111625] rounded-xl p-6 text-center">
+              <p className="text-sm text-gray-400">No proofs yet. Upload your first proof!</p>
+            </div>
+          </div>  
+        )}
       </div>
     </div>
   );
 };
+
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 function Dashboard() {

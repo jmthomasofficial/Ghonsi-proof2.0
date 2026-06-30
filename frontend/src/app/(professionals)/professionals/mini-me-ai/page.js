@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User } from 'lucide-react';
+import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User, X, Plus, MessageSquare, PanelLeft } from 'lucide-react';
 import { useWallet } from '@/hooks/useWallet';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabaseClient';
@@ -723,7 +723,16 @@ if (chatResult?.premiumAction) {
           <div className="flex-1 min-h-0 flex flex-col lg:pl-0">
             {/* Top row */}
             <div className="py-3 shrink-0 flex items-center justify-between gap-3">
-              <div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white transition-colors shrink-0"
+                  aria-label="Open sidebar"
+                  type="button"
+                >
+                  <PanelLeft size={15} />
+                </button>
+
                 <button
                   onClick={() => router.push('/professionals/mini-me-control')}
                   className="inline-flex items-center text-[#C19A4A] text-sm hover:underline gap-1"
@@ -901,7 +910,7 @@ if (chatResult?.premiumAction) {
                 className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
                 aria-label="Dismiss paywall"
               >
-                <i className="fa-solid fa-xmark"></i>
+                <X size={14} />
               </button>
 
               <div className="flex items-start gap-3 mb-4">
