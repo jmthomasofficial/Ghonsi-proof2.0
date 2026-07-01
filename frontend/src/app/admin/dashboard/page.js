@@ -160,6 +160,7 @@ export default function AdminDashboard() {
   const [showJobTypeModal,  setShowJobTypeModal]  = useState(false);
   const [jobTableType,      setJobTableType]      = useState(''); // 'ghonsi' or 'external'
   const [editingJob,        setEditingJob]        = useState(null);
+  const [showAdvancedJob,   setShowAdvancedJob]   = useState(false);
   const [creditUser,        setCreditUser]        = useState(null);
   const [creditAmount,      setCreditAmount]      = useState('');
   const [creditNote,        setCreditNote]        = useState('');
@@ -176,6 +177,9 @@ export default function AdminDashboard() {
   const [jobForm, setJobForm] = useState({
     title:'', description:'', requirements:'', domain:'',
     budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false,
+    benefits:'', experience_level:'', specific_location:'', type:'',
+    openings:1, about_role:'', success_metrics:'', ideal_candidate:'',
+    company_culture:'', company_size:'', industry:'', skills:'', link:'',
   });
   const [jobCurrency, setJobCurrency] = useState('$');
 
@@ -365,6 +369,9 @@ export default function AdminDashboard() {
       ...jobForm, 
       budget_min: jobForm.budget_min ? `${jobCurrency}${jobForm.budget_min}` : '',
       budget_max: jobForm.budget_max ? `${jobCurrency}${jobForm.budget_max}` : '',
+      skills: typeof jobForm.skills === 'string'
+        ? jobForm.skills.split(',').map(s => s.trim()).filter(Boolean)
+        : jobForm.skills || [],
       posted_at: new Date().toISOString() 
     };
     const tableName = jobTableType === 'ghonsi' ? 'ghonsi_jobs' : 'external_jobs';
@@ -374,8 +381,8 @@ export default function AdminDashboard() {
     } else {
       await supabase.from(tableName).insert([payload]);
     }
-    setShowJobForm(false); setEditingJob(null); setJobTableType(''); setJobCurrency('$');
-    setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false });
+    setShowJobForm(false); setEditingJob(null); setJobTableType(''); setJobCurrency('$'); setShowAdvancedJob(false);
+    setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false, benefits:'', experience_level:'', specific_location:'', type:'', openings:1, about_role:'', success_metrics:'', ideal_candidate:'', company_culture:'', company_size:'', industry:'', skills:'', link:'' });
     fetchAllData();
   };
 
@@ -1305,7 +1312,7 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
                 </div>
               </div>
               <div className="flex flex-col gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => { setEditingJob(job); setJobForm({...job}); setShowJobForm(true); }} className="p-1.5 rounded bg-blue-500/10 text-blue-400 hover:bg-blue-500/20" title="Edit"><Edit size={13}/></button>
+                <button onClick={() => { setEditingJob(job); setJobForm({...job, skills: Array.isArray(job.skills) ? job.skills.join(', ') : (job.skills || '')}); setShowJobForm(true); }} className="p-1.5 rounded bg-blue-500/10 text-blue-400 hover:bg-blue-500/20" title="Edit"><Edit size={13}/></button>
                 <button onClick={() => handleJobPin(job.id, !job.pinned)} className={`p-1.5 rounded ${job.pinned ? 'bg-[#C19A4A]/20 text-[#C19A4A]' : 'bg-gray-500/10 text-gray-400'}`} title="Pin"><Pin size={13}/></button>
                 <button onClick={() => handleJobStatus(job.id, job.status==='published'?'unpublished':'published')} className="p-1.5 rounded bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500/20" title="Archive">{job.status==='published'?<Archive size={13}/>:<Check size={13}/>}</button>
                 <button onClick={() => handleCloseJob(job.id)} className="p-1.5 rounded bg-orange-500/10 text-orange-400 hover:bg-orange-500/20" title="Close Job"><XOctagon size={13}/></button>
@@ -1621,42 +1628,212 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
       {/* ── Job Form Modal ── */}
       {showJobForm && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowJobForm(false)}>
-          <div className="bg-[#0D1526] rounded-2xl w-full max-w-2xl border border-gray-700 p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-5"><h2 className="text-lg font-bold text-white">{editingJob?'Edit Job Post':'Create Job Post'}</h2><button onClick={() => setShowJobForm(false)} className="text-gray-400 hover:text-white"><X size={20}/></button></div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[{label:'Job Title *',key:'title',placeholder:'e.g. Senior Frontend Developer'},{label:'Domain',key:'domain',placeholder:'e.g. Web3, Marketing, Design'}].map(({label,key,placeholder}) => (
-                <div key={key}><label className="block text-xs text-gray-400 mb-1.5">{label}</label><input value={jobForm[key]} onChange={e => setJobForm({...jobForm,[key]:e.target.value})} placeholder={placeholder} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/></div>
-              ))}
-              <div className="sm:col-span-2"><label className="block text-xs text-gray-400 mb-1.5">Description</label><textarea value={jobForm.description} onChange={e => setJobForm({...jobForm,description:e.target.value})} rows={3} placeholder="Job description..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/></div>
-              <div className="sm:col-span-2"><label className="block text-xs text-gray-400 mb-1.5">Requirements</label><textarea value={jobForm.requirements} onChange={e => setJobForm({...jobForm,requirements:e.target.value})} rows={3} placeholder="Requirements..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/></div>
-              
-              <div>
-                <label className="block text-xs text-gray-400 mb-1.5">Min Budget</label>
-                <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
-                  <select value={jobCurrency} onChange={e => setJobCurrency(e.target.value)} className="bg-transparent border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] outline-none font-semibold text-sm">
-                    <option value="$">$</option>
-                    <option value="₦">₦</option>
-                  </select>
-                  <input value={jobForm.budget_min} onChange={e => handleBudgetChange('budget_min', e.target.value)} placeholder="500" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
-                </div>
-              </div>
-              
-              <div>
-                <label className="block text-xs text-gray-400 mb-1.5">Max Budget</label>
-                <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
-                  <div className="border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] font-semibold text-sm">
-                    {jobCurrency}
-                  </div>
-                  <input value={jobForm.budget_max} onChange={e => handleBudgetChange('budget_max', e.target.value)} placeholder="2000" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
-                </div>
-              </div>
-              <div><label className="block text-xs text-gray-400 mb-1.5">Deadline</label><input type="date" value={jobForm.deadline} onChange={e => setJobForm({...jobForm,deadline:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/></div>
-              <div><label className="block text-xs text-gray-400 mb-1.5">Status</label><select value={jobForm.status} onChange={e => setJobForm({...jobForm,status:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Archived</option></select></div>
-              <div className="sm:col-span-2 flex items-center gap-3"><input type="checkbox" id="pinned" checked={jobForm.pinned} onChange={e => setJobForm({...jobForm,pinned:e.target.checked})} className="w-4 h-4 accent-[#C19A4A]"/><label htmlFor="pinned" className="text-sm text-gray-300">Pin above organic listings</label></div>
+          <div className="bg-[#0D1526] rounded-2xl w-full max-w-2xl border border-gray-700 max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex justify-between items-center p-6 border-b border-gray-700 flex-shrink-0">
+              <h2 className="text-lg font-bold text-white">{editingJob ? 'Edit Job Post' : 'Create Job Post'}</h2>
+              <button onClick={() => setShowJobForm(false)} className="text-gray-400 hover:text-white"><X size={20}/></button>
             </div>
-            <div className="flex gap-3 mt-6">
+
+            {/* Scrollable body */}
+            <div className="overflow-y-auto flex-1 p-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                {/* Title */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-gray-400 mb-1.5">Job Title *</label>
+                  <input value={jobForm.title} onChange={e => setJobForm({...jobForm, title:e.target.value})} placeholder="e.g. Senior Frontend Developer" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                </div>
+
+                {/* Description */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-gray-400 mb-1.5">Description</label>
+                  <textarea value={jobForm.description} onChange={e => setJobForm({...jobForm, description:e.target.value})} rows={3} placeholder="Job description..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                </div>
+
+                {/* Requirements */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-gray-400 mb-1.5">Requirements</label>
+                  <textarea value={jobForm.requirements} onChange={e => setJobForm({...jobForm, requirements:e.target.value})} rows={3} placeholder="Requirements..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                </div>
+
+                {/* Skills */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-gray-400 mb-1.5">Skills (comma separated)</label>
+                  <input value={jobForm.skills} onChange={e => setJobForm({...jobForm, skills:e.target.value})} placeholder="e.g. React, Node.js, Solidity" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                </div>
+
+                {/* Benefits */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-gray-400 mb-1.5">Benefits / Perks</label>
+                  <textarea value={jobForm.benefits} onChange={e => setJobForm({...jobForm, benefits:e.target.value})} rows={2} placeholder="e.g. Health insurance, remote work, equity..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                </div>
+
+                {/* Experience Level */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Experience Level</label>
+                  <select value={jobForm.experience_level} onChange={e => setJobForm({...jobForm, experience_level:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]">
+                    <option value="">Select level</option>
+                    <option value="Entry Level">Entry Level</option>
+                    <option value="Mid Level">Mid Level</option>
+                    <option value="Senior Level">Senior Level</option>
+                    <option value="Lead">Lead</option>
+                    <option value="Executive">Executive</option>
+                  </select>
+                </div>
+
+                {/* Job Type */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Job Type</label>
+                  <select value={jobForm.type} onChange={e => setJobForm({...jobForm, type:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]">
+                    <option value="">Select type</option>
+                    <option value="Full-time">Full-time</option>
+                    <option value="Part-time">Part-time</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Freelance">Freelance</option>
+                    <option value="Internship">Internship</option>
+                  </select>
+                </div>
+
+                {/* Specific Location */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Specific Location</label>
+                  <input value={jobForm.specific_location} onChange={e => setJobForm({...jobForm, specific_location:e.target.value})} placeholder="e.g. Lagos, Nigeria" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                </div>
+
+                {/* Domain */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Domain</label>
+                  <input value={jobForm.domain} onChange={e => setJobForm({...jobForm, domain:e.target.value})} placeholder="e.g. Web3, Marketing, Design" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                </div>
+
+                {/* Budget Min */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Min Budget</label>
+                  <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
+                    <select value={jobCurrency} onChange={e => setJobCurrency(e.target.value)} className="bg-transparent border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] outline-none font-semibold text-sm">
+                      <option value="$">$</option>
+                      <option value="₦">₦</option>
+                    </select>
+                    <input value={jobForm.budget_min} onChange={e => handleBudgetChange('budget_min', e.target.value)} placeholder="500" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none"/>
+                  </div>
+                </div>
+
+                {/* Budget Max */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Max Budget</label>
+                  <div className="flex items-center bg-[#1A2332] border border-gray-700 rounded-lg overflow-hidden">
+                    <div className="border-r border-gray-700 px-2 py-2.5 text-[#C19A4A] font-semibold text-sm">{jobCurrency}</div>
+                    <input value={jobForm.budget_max} onChange={e => handleBudgetChange('budget_max', e.target.value)} placeholder="2000" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none"/>
+                  </div>
+                </div>
+
+                {/* Deadline */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Deadline</label>
+                  <input type="date" value={jobForm.deadline} onChange={e => setJobForm({...jobForm, deadline:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                </div>
+
+                {/* Status */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Status</label>
+                  <select value={jobForm.status} onChange={e => setJobForm({...jobForm, status:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]">
+                    <option value="published">Published</option>
+                    <option value="unpublished">Unpublished</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+
+                {/* External Link — only for external jobs */}
+                {jobTableType === 'external' && (
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs text-gray-400 mb-1.5">Application Link *</label>
+                    <input value={jobForm.link} onChange={e => setJobForm({...jobForm, link:e.target.value})} placeholder="https://company.com/apply" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                  </div>
+                )}
+
+                {/* Pinned */}
+                <div className="sm:col-span-2 flex items-center gap-3">
+                  <input type="checkbox" id="pinned" checked={jobForm.pinned} onChange={e => setJobForm({...jobForm, pinned:e.target.checked})} className="w-4 h-4 accent-[#C19A4A]"/>
+                  <label htmlFor="pinned" className="text-sm text-gray-300">Pin above organic listings</label>
+                </div>
+
+                {/* ── Advanced Settings ── */}
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedJob(p => !p)}
+                    className="w-full flex items-center justify-between px-4 py-3 bg-[#1A2332] border border-gray-700 rounded-lg text-sm text-gray-300 hover:border-[#C19A4A]/50 transition-colors"
+                  >
+                    <span className="font-medium">Advanced Settings</span>
+                    <ChevronDown size={16} className={`transition-transform ${showAdvancedJob ? 'rotate-180' : ''}`}/>
+                  </button>
+                </div>
+
+                {showAdvancedJob && (
+                  <>
+                    {/* Number of Openings */}
+                    <div>
+                      <label className="block text-xs text-gray-400 mb-1.5">Number of Openings</label>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setJobForm(p => ({...p, openings: Math.max(1, (p.openings||1) - 1)}))} className="w-9 h-9 flex items-center justify-center bg-[#1A2332] border border-gray-700 rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">−</button>
+                        <input type="number" min="1" value={jobForm.openings} onChange={e => setJobForm({...jobForm, openings: Math.max(1, parseInt(e.target.value)||1)})} className="w-16 bg-[#1A2332] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-[#C19A4A]"/>
+                        <button type="button" onClick={() => setJobForm(p => ({...p, openings: (p.openings||1) + 1}))} className="w-9 h-9 flex items-center justify-center bg-[#1A2332] border border-gray-700 rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">+</button>
+                      </div>
+                    </div>
+
+                    {/* Industry */}
+                    <div>
+                      <label className="block text-xs text-gray-400 mb-1.5">Industry</label>
+                      <input value={jobForm.industry} onChange={e => setJobForm({...jobForm, industry:e.target.value})} placeholder="e.g. Fintech, E-commerce, SaaS" className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]"/>
+                    </div>
+
+                    {/* Company Size */}
+                    <div>
+                      <label className="block text-xs text-gray-400 mb-1.5">Company Size</label>
+                      <select value={jobForm.company_size} onChange={e => setJobForm({...jobForm, company_size:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]">
+                        <option value="">Select size</option>
+                        <option value="1-10">1–10 employees</option>
+                        <option value="11-50">11–50 employees</option>
+                        <option value="51-200">51–200 employees</option>
+                        <option value="201-500">201–500 employees</option>
+                        <option value="500+">500+ employees</option>
+                      </select>
+                    </div>
+
+                    {/* About the Role */}
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs text-gray-400 mb-1.5">About the Role</label>
+                      <textarea value={jobForm.about_role} onChange={e => setJobForm({...jobForm, about_role:e.target.value})} rows={3} placeholder="Provide context about the role, team, and day-to-day responsibilities..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                    </div>
+
+                    {/* Success Metrics */}
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs text-gray-400 mb-1.5">What does success look like in the first 3–6 months?</label>
+                      <textarea value={jobForm.success_metrics} onChange={e => setJobForm({...jobForm, success_metrics:e.target.value})} rows={3} placeholder="Describe key milestones and outcomes expected..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                    </div>
+
+                    {/* Ideal Candidate */}
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs text-gray-400 mb-1.5">Ideal Candidate Summary</label>
+                      <textarea value={jobForm.ideal_candidate} onChange={e => setJobForm({...jobForm, ideal_candidate:e.target.value})} rows={3} placeholder="Describe the ideal person for this role..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                    </div>
+
+                    {/* Company Culture */}
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs text-gray-400 mb-1.5">Why Join Us / Company Culture</label>
+                      <textarea value={jobForm.company_culture} onChange={e => setJobForm({...jobForm, company_culture:e.target.value})} rows={3} placeholder="Share what makes your company a great place to work..." className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A] resize-none"/>
+                    </div>
+                  </>
+                )}
+
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex gap-3 p-6 border-t border-gray-700 flex-shrink-0">
               <button onClick={() => setShowJobForm(false)} className="flex-1 py-2.5 rounded-lg border border-gray-700 text-gray-300 text-sm font-medium hover:bg-white/5">Cancel</button>
-              <button onClick={handleJobSubmit} className="flex-1 py-2.5 rounded-lg bg-[#C19A4A] text-black text-sm font-bold hover:bg-[#D4A854]">{editingJob?'Update Post':'Create Post'}</button>
+              <button onClick={handleJobSubmit} className="flex-1 py-2.5 rounded-lg bg-[#C19A4A] text-black text-sm font-bold hover:bg-[#D4A854]">{editingJob ? 'Update Post' : 'Create Post'}</button>
             </div>
           </div>
         </div>
