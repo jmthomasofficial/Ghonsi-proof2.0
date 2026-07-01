@@ -285,7 +285,7 @@ function MiniThemHandover() {
       settings,
     });
     alert('Draft saved! You can continue later.');
-    router.push('/dashboard');
+    router.push('/professionals/dashboard');
   };
 
   if (initialLoading) {
@@ -298,7 +298,7 @@ function MiniThemHandover() {
         <div className="min-h-screen bg-[#0B0F1B] [background-image:radial-gradient(ellipse_80%_40%_at_50%_0%,#C19A4A1A_0%,transparent_100%),radial-gradient(ellipse_60%_30%_at_90%_100%,#C19A4A12_0%,transparent_100%)] text-white">
           <div className="max-w-2xl mx-auto px-5 py-12">
             <button
-              onClick={() => router.push('/dashboard')}
+              onClick={() => router.push('/professionals/dashboard')}
               className="inline-flex items-center text-[#C19A4A] text-sm mb-8 hover:underline gap-1  mt-[115px]"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -325,7 +325,7 @@ function MiniThemHandover() {
             <div className="bg-[#111625] rounded-2xl p-8 border border-[#C19A4A]/20 mb-8">
               <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
                 <Sparkles size={20} className="text-[#C19A4A]" />
-                What You\'ll Get
+                What You'll Get
               </h3>
               <ul className="space-y-3 text-gray-300">
                 <li className="flex items-start gap-3">

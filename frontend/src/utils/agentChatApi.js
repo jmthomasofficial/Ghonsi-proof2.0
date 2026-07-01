@@ -119,6 +119,27 @@ export const subscribeToChatUpdates = (userId, onNewMessage) => {
   return subscription;
 };
 
+export const subscribeToSessionChatUpdates = (agentId, sessionId, onNewMessage) => {
+  const subscription = supabase
+    .channel(`agent_chats:${agentId}:session:${sessionId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'agent_chats',
+        filter: `agent_id=eq.${agentId} AND session_id=eq.${sessionId}`
+      },
+      (payload) => {
+        console.log('New session message received:', payload.new);
+        onNewMessage(payload.new);
+      }
+    )
+    .subscribe();
+
+  return subscription;
+};
+
 export const subscribeToAllChatEvents = (userId, callbacks = {}) => {
   const { onInsert, onUpdate, onDelete } = callbacks;
 
@@ -502,23 +523,25 @@ export const getClaudeResponse = async (userId, userMessage, contextWindow = 10,
     const result = await response.json();
     const rawResponse = result.content[0].text;
 
-// Extract premium action token before stripping
-const tokenMatch = rawResponse.match(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/i);
-const premiumAction = tokenMatch ? tokenMatch[1].toUpperCase() : null;
+    // Extract premium action token before stripping
+    const tokenMatch = rawResponse.match(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/i);
+    const premiumAction = tokenMatch ? tokenMatch[1].toUpperCase() : null;
 
-// Strip token from displayed message
-const cleanResponse = rawResponse.replace(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/gi, '').trim();
-const aiResponse = stripMarkdown(cleanResponse);
+    // Strip token from displayed message
+    const cleanResponse = rawResponse
+      .replace(/\[PREMIUM_ACTION:\s*(RESUME|PROPOSAL|REPORT)\]/gi, '')
+      .trim();
+    const aiResponse = stripMarkdown(cleanResponse);
 
- // Save clean message with premiumAction in metadata
-await saveAgentMessage(userId, aiResponse, sessionId, {
-  model: 'claude-haiku-4-5-20251001',
-  timestamp: new Date().toISOString(),
-  context_window: contextWindow,
-  ...(premiumAction ? { premiumAction } : {})
-});
+    // Save clean message with premiumAction in metadata
+    await saveAgentMessage(userId, aiResponse, sessionId, {
+      model: 'claude-haiku-4-5-20251001',
+      timestamp: new Date().toISOString(),
+      context_window: contextWindow,
+      ...(premiumAction ? { premiumAction } : {})
+    });
 
-return { message: aiResponse, premiumAction };
+    return { message: aiResponse, premiumAction };
   } catch (error) {
     console.error('Error getting Claude response:', error);
     throw error;

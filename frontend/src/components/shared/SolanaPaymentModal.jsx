@@ -1,11 +1,11 @@
 'use client';
-// ─────────────────────────────────────────────────────────────────────────────
+// ──────────────
 // SolanaPaymentModal
 //
 // Shown before any payment-gated action (proof upload, premium profile, etc).
 // User pays USDT on Solana, gets back a tx signature, modal calls onSuccess(sig).
 // "Get Test Tokens" opens the faucet page in a new tab.
-// ─────────────────────────────────────────────────────────────────────────────
+// ──────────────
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useWallet } from '@/hooks/useWallet';
@@ -29,7 +29,7 @@ const STATE = {
     ERROR: 'error',
 };
 
-// ── Component ────────────────────────────────────────────────────────────────
+// ── Component ─
 
 /**
  * @param {Object}   props
@@ -142,7 +142,7 @@ const SolanaPaymentModal = ({
         }
     }, [connected, publicKey, connection, signTransaction, amount, displayAmount, usdtBalance, onSuccess]);
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
+    // ── Helpers 
 
     const handleRetry = () => {
         setState(STATE.IDLE);
@@ -166,7 +166,7 @@ const SolanaPaymentModal = ({
     const isLoading = [STATE.CHECKING, STATE.SIGNING, STATE.CONFIRMING].includes(state);
     const payDisabled = !connected || noAccount || insufficientBalance || isLoading;
 
-    // ── Render ────────────────────────────────────────────────────────────────
+    // ── Render ─
 
     if (!isOpen) return null;
 

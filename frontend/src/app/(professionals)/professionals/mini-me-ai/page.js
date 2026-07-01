@@ -12,6 +12,8 @@ import {
   getChatHistory,
   chatWithAgent,
   subscribeToChatUpdates,
+  subscribeToSessionChatUpdates,
+  createNewSession,
   getUserSessions,
   getSessionHistory,
 } from '@/utils/agentChatApi';
@@ -172,6 +174,7 @@ function MiniThemAI() {
 
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
+  const subscriptionSessionRef = useRef(null);
 
   const [selectedPackage, setSelectedPackage] = useState(null);
   const [sliderCredits, setSliderCredits] = useState(5);
@@ -305,15 +308,68 @@ function MiniThemAI() {
 
   useEffect(() => {
     if (!agent) return;
-    subscriptionRef.current = subscribeToChatUpdates(agent.id, (newMessage) => {
-      setChatHistory(prev => {
-        const exists = prev.some(msg => msg.id === newMessage.id);
-        if (exists) return prev;
-        return [...prev, newMessage];
-      });
-    });
-    return () => { if (subscriptionRef.current) subscriptionRef.current.unsubscribe(); };
+
+    const ensureActiveSessionAndLoad = async () => {
+      try {
+        const sessionIds = await getUserSessions(agent.id);
+        if (!sessionIds || sessionIds.length === 0) {
+          setSessions([]);
+          setActiveSessionId(null);
+          setChatHistory([]);
+          return;
+        }
+
+        // If we already have an activeSessionId, keep it; otherwise choose newest session.
+        const newestSessionId = sessionIds[0] || null;
+
+        const targetSessionId = activeSessionId || newestSessionId;
+        if (!targetSessionId) {
+          setActiveSessionId(null);
+          setChatHistory([]);
+          return;
+        }
+
+        setActiveSessionId(targetSessionId);
+
+        const history = await getSessionHistory(targetSessionId);
+        setChatHistory(history || []);
+      } catch (err) {
+        console.error('[mini-me] Failed to initialize active session:', err);
+      }
+    };
+
+    ensureActiveSessionAndLoad();
+    // We intentionally depend only on `agent` here; session switching is handled elsewhere.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent]);
+
+  useEffect(() => {
+    if (!agent) return;
+    if (!activeSessionId) return;
+
+    // Unsubscribe previous session subscription (if any)
+    if (subscriptionRef.current) {
+      subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+    }
+
+    subscriptionRef.current = subscribeToSessionChatUpdates(
+      agent.id,
+      activeSessionId,
+      (newMessage) => {
+        setChatHistory(prev => {
+          const exists = prev.some(msg => msg.id === newMessage.id);
+          if (exists) return prev;
+          return [...prev, newMessage];
+        });
+      }
+    );
+
+    return () => {
+      if (subscriptionRef.current) subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+    };
+  }, [agent, activeSessionId]);
 
   useEffect(() => {
     if (!messagesContainerRef.current) return;
@@ -503,7 +559,8 @@ function MiniThemAI() {
         text,
         { profile, proofs, agent, domainQuestions },
         walletContext,
-        sessionToken
+        sessionToken,
+        activeSessionId
       );
 
       if (chatResult?.premiumAction) {
@@ -660,10 +717,17 @@ function MiniThemAI() {
             {/* New Chat button */}
             <div className="px-3 py-3 shrink-0">
               <button
-                onClick={() => {
+                onClick={async () => {
                   setSidebarOpen(false);
-                  setActiveSessionId(null);
-                  setChatHistory([]);
+                  try {
+                    const newSessionId = createNewSession();
+                    setActiveSessionId(newSessionId);
+                    setChatHistory([]);
+                    // Update sidebar list quickly (optional, but helps UX)
+                    setSessions(prev => [{ session_id: newSessionId, first_message: null, created_at: new Date().toISOString() }, ...prev]);
+                  } catch (e) {
+                    console.error('[mini-me] Failed to create new session:', e);
+                  }
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[#C19A4A]/30 bg-[#C19A4A]/8 hover:bg-[#C19A4A]/15 hover:border-[#C19A4A]/50 transition-all group"
                 type="button"
@@ -756,11 +820,11 @@ function MiniThemAI() {
               </button>
 
               <button
-                onClick={() => router.push('/professionals/mini-me-control')}
+                onClick={() => router.push('/professionals/dashboard')}
                 className="inline-flex items-center text-[#C19A4A] text-sm hover:underline gap-1"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Back to Control Panel
+                Back to Dashboard
               </button>
             </div>
 
@@ -836,7 +900,7 @@ function MiniThemAI() {
                       <div ref={messagesEndRef} />
 
                       {chatHistory.length < 3 && (
-                        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 justify-center">
+                        <div className="flex gap-6 overflow-x-auto no-scrollbar pb-2 justify-center">
                           {SUGGESTIONS.map((s) => (
                             <SuggestionPill
                               key={s}
