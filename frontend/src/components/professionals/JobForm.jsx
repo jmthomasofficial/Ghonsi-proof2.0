@@ -32,7 +32,10 @@ const JobForm = ({ onCreate }) => {
     });
   };
 
-  const inputCls = 'w-full bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]';
+  // NOTE: text-base (16px) on mobile prevents iOS Safari from auto-zooming
+  // the page when a field is focused. sm:text-sm drops back to 14px on
+  // larger screens where zoom-on-focus isn't a concern.
+  const inputCls = 'w-full bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-[#C19A4A]';
   const selectCls = `${inputCls}`;
   const textareaCls = `${inputCls} resize-none`;
 
@@ -120,12 +123,13 @@ const JobForm = ({ onCreate }) => {
           <label className="block text-xs text-gray-400 mb-1.5">Min Budget</label>
           <div className="flex items-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg overflow-hidden focus-within:border-[#C19A4A]">
             <select value={currency} onChange={e => setCurrency(e.target.value)}
-              className="bg-transparent border-r border-[#2A2E3D] px-2 py-2.5 text-[#C19A4A] outline-none font-semibold text-sm">
+              className="bg-transparent border-r border-[#2A2E3D] px-2 py-2.5 text-[#C19A4A] outline-none font-semibold text-base sm:text-sm flex-shrink-0">
               <option value="$">$</option>
               <option value="₦">₦</option>
             </select>
             <input value={form.budget_min} onChange={e => set('budget_min', formatBudget(e.target.value))}
-              placeholder="500" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
+              placeholder="500" inputMode="numeric"
+              className="w-full min-w-0 bg-transparent px-3 py-2.5 text-base sm:text-sm text-white outline-none" />
           </div>
         </div>
 
@@ -133,9 +137,10 @@ const JobForm = ({ onCreate }) => {
         <div>
           <label className="block text-xs text-gray-400 mb-1.5">Max Budget</label>
           <div className="flex items-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg overflow-hidden focus-within:border-[#C19A4A]">
-            <div className="border-r border-[#2A2E3D] px-2 py-2.5 text-[#C19A4A] font-semibold text-sm">{currency}</div>
+            <div className="border-r border-[#2A2E3D] px-2 py-2.5 text-[#C19A4A] font-semibold text-base sm:text-sm flex-shrink-0">{currency}</div>
             <input value={form.budget_max} onChange={e => set('budget_max', formatBudget(e.target.value))}
-              placeholder="2000" className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none" />
+              placeholder="2000" inputMode="numeric"
+              className="w-full min-w-0 bg-transparent px-3 py-2.5 text-base sm:text-sm text-white outline-none" />
           </div>
         </div>
 
@@ -155,19 +160,12 @@ const JobForm = ({ onCreate }) => {
           </select>
         </div>
 
-        {/* Pinned */}
-        <div className="sm:col-span-2 flex items-center gap-3">
-          <input type="checkbox" id="jf-pinned" checked={form.pinned} onChange={e => set('pinned', e.target.checked)}
-            className="w-4 h-4 accent-[#C19A4A]" />
-          <label htmlFor="jf-pinned" className="text-sm text-gray-300">Pin above organic listings</label>
-        </div>
-
         {/* Advanced Settings */}
         <div className="sm:col-span-2">
           <button type="button" onClick={() => setShowAdvanced(p => !p)}
             className="w-full flex items-center justify-between px-4 py-3 bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg text-sm text-gray-300 hover:border-[#C19A4A]/50 transition-colors">
             <span className="font-medium">Advanced Settings</span>
-            <ChevronDown size={16} className={`transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+            <ChevronDown size={16} className={`flex-shrink-0 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
@@ -178,12 +176,12 @@ const JobForm = ({ onCreate }) => {
               <label className="block text-xs text-gray-400 mb-1.5">Number of Openings</label>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => set('openings', Math.max(1, (form.openings || 1) - 1))}
-                  className="w-9 h-9 flex items-center justify-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">−</button>
+                  className="w-9 h-9 flex-shrink-0 flex items-center justify-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">−</button>
                 <input type="number" min="1" value={form.openings}
                   onChange={e => set('openings', Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-16 bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-[#C19A4A]" />
+                  className="w-16 flex-shrink-0 bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg px-3 py-2 text-base sm:text-sm text-white text-center focus:outline-none focus:border-[#C19A4A]" />
                 <button type="button" onClick={() => set('openings', (form.openings || 1) + 1)}
-                  className="w-9 h-9 flex items-center justify-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">+</button>
+                  className="w-9 h-9 flex-shrink-0 flex items-center justify-center bg-[#0B0F1B] border border-[#2A2E3D] rounded-lg text-white hover:border-[#C19A4A]/50 text-lg font-bold">+</button>
               </div>
             </div>
 
@@ -245,7 +243,7 @@ const JobForm = ({ onCreate }) => {
 
       <div className="flex justify-end pt-2">
         <button type="submit"
-          className="bg-[#C19A4A] text-[#0B0F1B] px-6 py-2.5 rounded-lg font-bold text-sm hover:bg-[#D4A854] transition-colors">
+          className="w-full sm:w-auto bg-[#C19A4A] text-[#0B0F1B] px-6 py-2.5 rounded-lg font-bold text-sm hover:bg-[#D4A854] transition-colors">
           Create Job
         </button>
       </div>

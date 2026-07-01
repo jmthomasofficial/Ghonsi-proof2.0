@@ -18,6 +18,7 @@ const JobBoard = forwardRef((props, ref) => {
   const [viewJobDetails, setViewJobDetails] = useState(null);
   const [showAuthMessage, setShowAuthMessage] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
+  const [authTitle, setAuthTitle] = useState('');
   const [statusFilter, setStatusFilter] = useState('Active Jobs');
   const [sourceFilter, setSourceFilter] = useState('All Jobs');
   const [locationFilter, setLocationFilter] = useState('All');
@@ -28,6 +29,18 @@ const JobBoard = forwardRef((props, ref) => {
   useImperativeHandle(ref, () => ({
     openPostModal: () => setShowPost(true)
   }));
+
+  // Lock background scroll while the Post Job modal is open (prevents the
+  // page behind from scrolling/peeking through on mobile browsers), same
+  // pattern used by ApplicantModal.
+  useEffect(() => {
+    if (!showPost) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [showPost]);
 
   const load = async () => {
     setLoading(true);
@@ -64,6 +77,33 @@ const JobBoard = forwardRef((props, ref) => {
     setLoading(false);
   };
 
+  const handlePostJobClick = async () => {
+    try {
+      const user = await getCurrentUser();
+      if (!user) {
+        setAuthTitle('Hirer Account Required');
+        setAuthMessage('Create an account as a hirer to post jobs');
+        setShowAuthMessage(true);
+        return;
+      }
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('user_type')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (profileData?.user_type === 'professional') {
+        setAuthTitle('Hirer Account Required');
+        setAuthMessage('Create an account as a hirer to post jobs');
+        setShowAuthMessage(true);
+        return;
+      }
+      setShowPost(true);
+    } catch (error) {
+      console.error('Error checking user:', error);
+      setShowPost(true);
+    }
+  };
+
   const handleCreate = async (job) => {
     const created = await createJob(job);
     setJobs(prev => [created, ...prev]);
@@ -74,6 +114,7 @@ const JobBoard = forwardRef((props, ref) => {
     try {
       // Check if job is closed
       if (job.status === 'closed') {
+        setAuthTitle('Job Closed');
         setAuthMessage('This job is closed and is no longer accepting applications');
         setShowAuthMessage(true);
         return;
@@ -82,6 +123,7 @@ const JobBoard = forwardRef((props, ref) => {
       const user = await getCurrentUser();
       
       if (!user) {
+        setAuthTitle('Professional Account Required');
         setAuthMessage('Create an account as a professional to apply for jobs');
         setShowAuthMessage(true);
         return;
@@ -95,6 +137,7 @@ const JobBoard = forwardRef((props, ref) => {
         .maybeSingle();
 
       if (profileData?.user_type === 'hirer') {
+        setAuthTitle('Professional Account Required');
         setAuthMessage('Create an account as a professional to apply for jobs');
         setShowAuthMessage(true);
         return;
@@ -104,6 +147,7 @@ const JobBoard = forwardRef((props, ref) => {
       setSelectedJob(job);
     } catch (error) {
       console.error('Error checking user:', error);
+      setAuthTitle('Professional Account Required');
       setAuthMessage('Create an account as a professional to apply for jobs');
       setShowAuthMessage(true);
     }
@@ -218,7 +262,7 @@ const JobBoard = forwardRef((props, ref) => {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={() => setShowPost(true)}
+            onClick={handlePostJobClick}
             className="bg-[#C19A4A] text-[#0B0F1B] px-4 py-2 rounded-lg font-bold hover:bg-[#d4af37]"
           >
             Post Job
@@ -245,11 +289,33 @@ const JobBoard = forwardRef((props, ref) => {
         </div>
       </div>
 
+      {/* Post Job Modal — mobile bottom-sheet, desktop centered dialog.
+          Sticky header + scrollable body so the form never gets clipped
+          on small screens (same pattern as ApplicantModal). */}
       {showPost && (
-        <div className="fixed inset-0 bg-black/60 z-40 flex items-center justify-center p-4">
-          <div className="bg-[#0B0F1B] rounded-2xl w-full max-w-2xl p-6 border border-[#C19A4A]/30">
-            <button onClick={() => setShowPost(false)} className="text-gray-400 mb-4">Close</button>
-            <JobForm onCreate={handleCreate} />
+        <div
+          className="fixed inset-0 z-[110] bg-black/60 flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => setShowPost(false)}
+        >
+          <div
+            className="bg-[#0B0F1B] w-full sm:max-w-2xl h-[calc(100dvh-90px)] sm:h-auto sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#C19A4A]/30 flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky header */}
+            <div className="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-white/10 flex-shrink-0">
+              <h3 className="text-lg sm:text-xl font-bold">Post a Job</h3>
+              <button
+                onClick={() => setShowPost(false)}
+                className="text-gray-400 hover:text-white flex-shrink-0 text-sm sm:text-base"
+              >
+                Close
+              </button>
+            </div>
+
+            {/* Scrollable body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <JobForm onCreate={handleCreate} />
+            </div>
           </div>
         </div>
       )}
@@ -264,8 +330,8 @@ const JobBoard = forwardRef((props, ref) => {
 
       {/* Job Details Modal */}
       {viewJobDetails && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="bg-[#0B0F1B] border border-[#C19A4A]/30 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/80 z-[110] flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-[#0B0F1B] border-t sm:border border-[#C19A4A]/30 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-3xl h-[calc(100dvh-90px)] sm:h-auto sm:max-h-[85vh] flex flex-col">
             {/* Header - Fixed */}
             <div className="flex-shrink-0 bg-[#0B0F1B] border-b border-white/10 p-4 sm:p-6 rounded-t-2xl">
               <div className="flex items-start justify-between gap-3">
@@ -302,23 +368,44 @@ const JobBoard = forwardRef((props, ref) => {
 
             {/* Content - Scrollable */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
-              {/* Job Type, Remote, Salary */}
+              {/* Badges row */}
               <div className="flex flex-wrap gap-2 sm:gap-3">
-                <span className="px-3 sm:px-4 py-1.5 sm:py-2 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs sm:text-sm font-medium text-white">
-                  {viewJobDetails.type || 'Full-time'}
-                </span>
+                {viewJobDetails.type && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-white">{viewJobDetails.type}</span>
+                )}
+                {viewJobDetails.experience_level && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-white">{viewJobDetails.experience_level}</span>
+                )}
                 {viewJobDetails.remote && (
-                  <span className="px-3 sm:px-4 py-1.5 sm:py-2 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs sm:text-sm font-medium text-white">
-                    Remote
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-white">Remote</span>
+                )}
+                {viewJobDetails.domain && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-white">{viewJobDetails.domain}</span>
+                )}
+                {viewJobDetails.industry && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-white">{viewJobDetails.industry}</span>
+                )}
+                {(viewJobDetails.budget_min || viewJobDetails.budget_max) && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-[#C19A4A]">
+                    {viewJobDetails.budget_min || '0'} – {viewJobDetails.budget_max || '0'}
                   </span>
                 )}
                 {viewJobDetails.salary && (
-                  <span className="px-3 sm:px-4 py-1.5 sm:py-2 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs sm:text-sm font-medium text-[#C19A4A]">
-                    {viewJobDetails.salary}
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-[#C19A4A]">{viewJobDetails.salary}</span>
+                )}
+                {viewJobDetails.openings > 1 && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-gray-400">{viewJobDetails.openings} openings</span>
+                )}
+                {viewJobDetails.company_size && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-gray-400">{viewJobDetails.company_size} employees</span>
+                )}
+                {viewJobDetails.deadline && (
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-gray-400">
+                    Deadline: {new Date(viewJobDetails.deadline).toLocaleDateString()}
                   </span>
                 )}
                 {(viewJobDetails.created_at || viewJobDetails.posted_at) && (
-                  <span className="px-3 sm:px-4 py-1.5 sm:py-2 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs sm:text-sm font-medium text-gray-400">
+                  <span className="px-3 py-1.5 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs font-medium text-gray-400">
                     Posted: {new Date(viewJobDetails.created_at || viewJobDetails.posted_at).toLocaleDateString()}
                   </span>
                 )}
@@ -327,9 +414,19 @@ const JobBoard = forwardRef((props, ref) => {
               {/* Description */}
               {viewJobDetails.description && (
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">Description</h3>
+                  <h3 className="text-sm font-bold text-white mb-2">Description</h3>
                   <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
-                    <p className="text-sm sm:text-base text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.description}</p>
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.description}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* About the Role */}
+              {viewJobDetails.about_role && (
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-2">About the Role</h3>
+                  <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.about_role}</p>
                   </div>
                 </div>
               )}
@@ -337,60 +434,62 @@ const JobBoard = forwardRef((props, ref) => {
               {/* Requirements */}
               {viewJobDetails.requirements && (
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">Requirements</h3>
+                  <h3 className="text-sm font-bold text-white mb-2">Requirements</h3>
                   <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
-                    <p className="text-sm sm:text-base text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.requirements}</p>
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.requirements}</p>
                   </div>
                 </div>
               )}
 
-              {/* Tags */}
+              {/* Benefits */}
+              {viewJobDetails.benefits && (
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-2">Benefits / Perks</h3>
+                  <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.benefits}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Ideal Candidate */}
+              {viewJobDetails.ideal_candidate && (
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-2">Ideal Candidate</h3>
+                  <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.ideal_candidate}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Success Metrics */}
+              {viewJobDetails.success_metrics && (
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-2">What Success Looks Like</h3>
+                  <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.success_metrics}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Company Culture */}
+              {viewJobDetails.company_culture && (
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-2">Why Join Us</h3>
+                  <div className="bg-[#151925] rounded-xl p-3 sm:p-4 border border-white/10">
+                    <p className="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{viewJobDetails.company_culture}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Skills / Tags */}
               {viewJobDetails.tags && viewJobDetails.tags.length > 0 && (
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">Skills</h3>
+                  <h3 className="text-sm font-bold text-white mb-2">Skills</h3>
                   <div className="flex flex-wrap gap-2">
                     {viewJobDetails.tags.map((tag, idx) => (
-                      <span key={idx} className="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-lg text-xs sm:text-sm text-[#C19A4A]">
-                        {tag}
-                      </span>
+                      <span key={idx} className="px-2.5 py-1 bg-[#C19A4A]/10 border border-[#C19A4A]/30 rounded-lg text-xs text-[#C19A4A]">{tag}</span>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {/* Budget & Deadline (for Ghonsi jobs) */}
-              {(viewJobDetails.budget_min || viewJobDetails.budget_max || viewJobDetails.deadline) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                  {(viewJobDetails.budget_min || viewJobDetails.budget_max) && (
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-semibold text-gray-400 mb-2">Budget</h3>
-                      <div className="bg-[#151925] rounded-lg p-3 border border-white/10">
-                        <p className="text-sm sm:text-base text-white font-medium">
-                          ${viewJobDetails.budget_min || '0'} - ${viewJobDetails.budget_max || '0'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {viewJobDetails.deadline && (
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-semibold text-gray-400 mb-2">Deadline</h3>
-                      <div className="bg-[#151925] rounded-lg p-3 border border-white/10">
-                        <p className="text-sm sm:text-base text-white font-medium">
-                          {new Date(viewJobDetails.deadline).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Domain (for Ghonsi jobs) */}
-              {viewJobDetails.domain && (
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">Domain</h3>
-                  <span className="inline-block px-3 sm:px-4 py-1.5 sm:py-2 bg-[#151925] border border-[#C19A4A]/20 rounded-lg text-xs sm:text-sm text-white">
-                    {viewJobDetails.domain}
-                  </span>
                 </div>
               )}
             </div>
@@ -433,7 +532,7 @@ const JobBoard = forwardRef((props, ref) => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-white mb-3">Professional Account Required</h3>
+            <h3 className="text-xl font-bold text-white mb-3">{authTitle}</h3>
             <p className="text-gray-400 mb-6">{authMessage}</p>
             <div className="flex flex-col gap-3">
               <button
@@ -443,7 +542,7 @@ const JobBoard = forwardRef((props, ref) => {
                 }}
                 className="w-full bg-[#C19A4A] hover:bg-[#d4af37] text-[#0B0F1B] px-6 py-3 rounded-lg font-bold transition-colors"
               >
-                Create Professional Account
+                {authTitle.startsWith('Hirer') ? 'Create Hirer Account' : 'Create Professional Account'}
               </button>
               <button
                 onClick={() => setShowAuthMessage(false)}

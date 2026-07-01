@@ -1,13 +1,20 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { applyToJob, getApplicants, updateApplicantStatus, aiMatch } from '../../utils/jobService';
 import { getCurrentUser } from '../../utils/supabaseAuth';
 import { getProfile } from '../../utils/profileApi';
+import { supabase } from '../../lib/supabaseClient';
 
 const ApplicantModal = ({ job, manageMode = false, onClose }) => {
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [resume, setResume] = useState('');
+  const [resumeFile, setResumeFile] = useState(null);
+  const [resumeUploading, setResumeUploading] = useState(false);
+  const fileInputRef = useRef(null);
+  const [coverLetterFile, setCoverLetterFile] = useState(null);
+  const [coverLetterUploading, setCoverLetterUploading] = useState(false);
+  const coverLetterInputRef = useRef(null);
   const [coverLetter, setCoverLetter] = useState('');
   const [proposal, setProposal] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +52,50 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
   const loadApplicants = async () => {
     const list = await getApplicants(job.id, job.is_ghonsi_job);
     setApplicants(Array.isArray(list) ? list : []);
+  };
+
+  const uploadFile = async (file, setter, urlSetter, uploadingSetter) => {
+    const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!allowed.includes(file.type)) {
+      alert('Only PDF, DOC, or DOCX files are allowed.');
+      return false;
+    }
+    setter(file);
+    uploadingSetter(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const path = `resumes/${user?.id || 'anon'}-${Date.now()}-${file.name}`;
+      const { error } = await supabase.storage.from('proof-files').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from('proof-files').getPublicUrl(path);
+      urlSetter(urlData.publicUrl);
+      return true;
+    } catch (err) {
+      console.error('File upload error:', err);
+      alert('Failed to upload file. Please try again.');
+      setter(null);
+      return false;
+    } finally {
+      uploadingSetter(false);
+    }
+  };
+
+  const handleResumeFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowed = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!allowed.includes(file.type)) {
+      alert('Only PDF, DOC, or DOCX files are allowed.');
+      e.target.value = '';
+      return;
+    }
+    await uploadFile(file, setResumeFile, setResume, setResumeUploading);
+  };
+
+  const handleCoverLetterFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadFile(file, setCoverLetterFile, setCoverLetter, setCoverLetterUploading);
   };
 
   const handleApply = async (e) => {
@@ -128,16 +179,76 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {!manageMode && (
+          {!manageMode && !job.is_ghonsi_job && (
+            <div className="flex flex-col items-center justify-center gap-4 py-6 text-center">
+              <p className="text-gray-400 text-sm">This is an external job. Click the link below to apply on the original job board.</p>
+              {job.link ? (
+                <a
+                  href={job.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#C19A4A] text-[#0B0F1B] px-6 py-3 rounded-lg font-bold hover:bg-[#d4af37] transition-colors"
+                >
+                  Apply on Original Site →
+                </a>
+              ) : (
+                <p className="text-gray-500 text-sm">No application link available for this job.</p>
+              )}
+            </div>
+          )}
+
+          {!manageMode && job.is_ghonsi_job && (
             <form id="apply-form" onSubmit={handleApply} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <input value={userName} readOnly className="w-full bg-[#0d1117] border border-[#2A2E3D] rounded px-3 py-2 text-gray-400 cursor-not-allowed" placeholder="Loading name..." />
                 <input value={userEmail} readOnly className="w-full bg-[#0d1117] border border-[#2A2E3D] rounded px-3 py-2 text-gray-400 cursor-not-allowed" placeholder="Loading email..." />
               </div>
 
-              <input value={resume} onChange={e=>setResume(e.target.value)} placeholder="Resume link or text (optional)" className="w-full bg-[#151925] border border-[#2A2E3D] rounded px-3 py-2 text-white" />
+              <div className="w-full">
+                <div
+                  onClick={() => !resumeUploading && fileInputRef.current?.click()}
+                  className={`w-full bg-[#151925] border border-[#2A2E3D] rounded px-3 py-2 text-sm cursor-pointer flex items-center justify-between gap-2 ${
+                    resumeUploading ? 'opacity-60 cursor-not-allowed' : 'hover:border-[#C19A4A]/50'
+                  }`}
+                >
+                  <span className={resumeFile ? 'text-white' : 'text-gray-500'}>
+                    {resumeUploading ? 'Uploading...' : resumeFile ? resumeFile.name : 'Resume (optional) — upload PDF, DOC, or DOCX'}
+                  </span>
+                  {resume && !resumeUploading && (
+                    <span className="text-[#C19A4A] text-xs whitespace-nowrap">✓ Uploaded</span>
+                  )}
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={handleResumeFileChange}
+                  className="hidden"
+                />
+              </div>
               <textarea value={proposal} onChange={e=>setProposal(e.target.value)} placeholder="Proposal (optional)" rows={3} className="w-full bg-[#151925] border border-[#2A2E3D] rounded px-3 py-2 text-white" />
-              <textarea value={coverLetter} onChange={e=>setCoverLetter(e.target.value)} placeholder="Cover letter (optional)" rows={5} className="w-full bg-[#151925] border border-[#2A2E3D] rounded px-3 py-2 text-white" />
+              <div className="w-full">
+                <div
+                  onClick={() => !coverLetterUploading && coverLetterInputRef.current?.click()}
+                  className={`w-full bg-[#151925] border border-[#2A2E3D] rounded px-3 py-2 text-sm cursor-pointer flex items-center justify-between gap-2 ${
+                    coverLetterUploading ? 'opacity-60 cursor-not-allowed' : 'hover:border-[#C19A4A]/50'
+                  }`}
+                >
+                  <span className={coverLetterFile ? 'text-white' : 'text-gray-500'}>
+                    {coverLetterUploading ? 'Uploading...' : coverLetterFile ? coverLetterFile.name : 'Cover letter (optional) — upload PDF, DOC, or DOCX'}
+                  </span>
+                  {coverLetter && !coverLetterUploading && (
+                    <span className="text-[#C19A4A] text-xs whitespace-nowrap">✓ Uploaded</span>
+                  )}
+                </div>
+                <input
+                  ref={coverLetterInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={handleCoverLetterFileChange}
+                  className="hidden"
+                />
+              </div>
             </form>
           )}
 
@@ -179,7 +290,7 @@ const ApplicantModal = ({ job, manageMode = false, onClose }) => {
         </div>
 
         {/* Sticky footer with actions (apply mode only) */}
-        {!manageMode && (
+        {!manageMode && job.is_ghonsi_job && (
           <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3 p-4 sm:p-6 border-t border-white/10 flex-shrink-0">
             <button
               type="button"

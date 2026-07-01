@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { id: 'credits',       label: 'Credit Management', icon: CreditCard,    priority: 1 },
   { id: 'support',       label: 'Support Queue',     icon: MessageSquare, priority: 1 },
   { id: 'jobs',          label: 'Job Postings',      icon: Briefcase,     priority: 1 },
+  { id: 'job_applicants',label: 'Job Applicants',    icon: Users,         priority: 1 },
   { id: 'bulk_email',    label: 'Bulk Email',        icon: Mail,          priority: 1 },
   { id: 'proofs',        label: 'Proof Records',     icon: FileText,      priority: 2 },
   { id: 'revenue',       label: 'Revenue',           icon: DollarSign,    priority: 2 },
@@ -147,6 +148,7 @@ export default function AdminDashboard() {
   const [proofs,        setProofs]        = useState([]);
   const [messages,      setMessages]      = useState([]);
   const [jobs,          setJobs]          = useState([]);
+  const [allApplicants, setAllApplicants] = useState([]);
   const [stats,         setStats]         = useState({ totalUsers:0, talents:0, hirers:0, totalProofs:0, openTickets:0, activeJobs:0 });
   const [loading,       setLoading]       = useState(true);
 
@@ -172,6 +174,7 @@ export default function AdminDashboard() {
   const [sortBy,         setSortBy]         = useState('name_asc');
   const [proofFilter,    setProofFilter]    = useState('All');
   const [ticketFilter,   setTicketFilter]   = useState('All');
+  const [jobApplicantSearch, setJobApplicantSearch] = useState('');
 
   // ── Job form ──────────────────────────────────────────────────────────────
   const [jobForm, setJobForm] = useState({
@@ -237,6 +240,24 @@ export default function AdminDashboard() {
         ...job,
         applicantCount: applicationsData.filter(app => app.job_id === job.id).length
       }));
+
+      // Build a lookup map for all jobs (ghonsi + external)
+      const jobLookup = {};
+      jobsData.forEach(j => { jobLookup[j.id] = { ...j, source: 'ghonsi' }; });
+      externalJobsData.forEach(j => { jobLookup[j.id] = { ...j, source: 'external' }; });
+
+      // Build a lookup map for profiles
+      const profileLookup = {};
+      profilesData.forEach(p => { profileLookup[p.user_id] = p; });
+
+      // Enrich all applications
+      const enriched = applicationsData.map(app => ({
+        ...app,
+        jobs: app.job_id ? jobLookup[app.job_id] : jobLookup[app.ghonsi_job_id],
+        profiles: profileLookup[app.user_id] || null,
+      })).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      setAllApplicants(enriched);
 
       const allJobs = [...jobsWithCounts, ...externalJobsWithCounts].sort((a, b) => {
         if (a.pinned && !b.pinned) return -1;
@@ -1416,12 +1437,139 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
     </div>
   );
 
+  const renderJobApplicants = () => {
+    const filtered = allApplicants.filter(a => {
+      if (!jobApplicantSearch) return true;
+      const q = jobApplicantSearch.toLowerCase();
+      return (
+        (a.profiles?.display_name || '').toLowerCase().includes(q) ||
+        (a.jobs?.title || '').toLowerCase().includes(q) ||
+        (a.profiles?.profession || '').toLowerCase().includes(q)
+      );
+    });
+
+    return (
+      <div>
+        <SectionTitle
+          title="Job Applicants"
+          subtitle={`${allApplicants.length} total application${allApplicants.length !== 1 ? 's' : ''} across all jobs`}
+          action={
+            <button
+              onClick={() => exportToCSV(
+                allApplicants.map(a => ({
+                  Applicant: a.profiles?.display_name || 'Anonymous',
+                  Profession: a.profiles?.profession || '',
+                  Job: a.jobs?.title || 'Unknown',
+                  Status: a.status || 'pending',
+                  Resume: a.resume || '',
+                  'Cover Letter': a.cover_letter || '',
+                  Proposal: a.proposal || '',
+                  Applied: new Date(a.created_at).toLocaleDateString(),
+                })),
+                'ghonsi-job-applicants.csv'
+              )}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500/20"
+            >
+              <Download size={14} /> CSV
+            </button>
+          }
+        />
+
+        {/* Search */}
+        <div className="relative mb-5">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by applicant name, job title, or profession..."
+            value={jobApplicantSearch}
+            onChange={e => setJobApplicantSearch(e.target.value)}
+            className="w-full bg-[#1A2332] border border-gray-700 rounded-lg pl-9 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#C19A4A]"
+          />
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">
+            <Users size={40} className="mx-auto mb-3 opacity-30" />
+            <p>{allApplicants.length === 0 ? 'No applications yet.' : 'No results match your search.'}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filtered.map((applicant, i) => (
+              <div key={applicant.id || i} className="bg-[#1A2332] rounded-xl border border-gray-700/50 p-5 hover:border-[#C19A4A]/40 transition-all">
+                <div className="flex items-start gap-4">
+                  {/* Avatar */}
+                  <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {applicant.profiles?.avatar_url ? (
+                      <img src={applicant.profiles.avatar_url} alt={applicant.profiles.display_name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Users size={20} className="text-white/40" />
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    {/* Name + status */}
+                    <div className="flex items-start justify-between gap-3 mb-1">
+                      <div>
+                        <p className="text-sm font-semibold text-white">{applicant.profiles?.display_name || 'Anonymous'}</p>
+                        <p className="text-xs text-gray-400">{applicant.profiles?.profession || 'Professional'}</p>
+                      </div>
+                      <span className={statusBadge(applicant.status || 'pending')}>{applicant.status || 'pending'}</span>
+                    </div>
+
+                    {/* Job applied for */}
+                    <p className="text-xs text-[#C19A4A] mb-3">
+                      Applied for: <span className="font-medium">{applicant.jobs?.title || 'Unknown Position'}</span>
+                      {applicant.jobs?.source === 'external' && (
+                        <span className="ml-2 text-gray-500">(External)</span>
+                      )}
+                    </p>
+
+                    {/* Application content */}
+                    {(applicant.resume || applicant.cover_letter || applicant.proposal) && (
+                      <div className="bg-[#0B1121] rounded-lg p-3 space-y-2 mb-3">
+                        {applicant.proposal && (
+                          <div>
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Proposal</p>
+                            <p className="text-xs text-gray-300 line-clamp-2">{applicant.proposal}</p>
+                          </div>
+                        )}
+                        {applicant.resume && (
+                          <div>
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Resume</p>
+                            <a href={applicant.resume} target="_blank" rel="noopener noreferrer" className="text-xs text-[#C19A4A] hover:underline">
+                              📄 Download Resume
+                            </a>
+                          </div>
+                        )}
+                        {applicant.cover_letter && (
+                          <div>
+                            <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Cover Letter</p>
+                            <a href={applicant.cover_letter} target="_blank" rel="noopener noreferrer" className="text-xs text-[#C19A4A] hover:underline">
+                              📄 Download Cover Letter
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="text-xs text-gray-600">Applied {new Date(applicant.created_at).toLocaleDateString()}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const sectionMap = {
     overview:      renderOverview,
     users:         renderUsers,
     credits:       renderCredits,
     support:       renderSupport,
     jobs:          renderJobs,
+    job_applicants: renderJobApplicants,
     bulk_email:    renderBulkEmail,
     proofs:        renderProofs,
     revenue:       () => <ComingSoon title="Revenue & Subscriptions"/>,

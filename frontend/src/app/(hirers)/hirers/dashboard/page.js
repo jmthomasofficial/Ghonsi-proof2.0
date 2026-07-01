@@ -828,15 +828,17 @@ const DashboardHirers = () => {
                             {applicant.cover_letter && (
                               <div>
                                 <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Cover Letter</p>
-                                <p className="text-sm text-white/80 line-clamp-2">{applicant.cover_letter}</p>
+                                <a href={applicant.cover_letter} target="_blank" rel="noopener noreferrer" className="text-sm text-[#C19A4A] hover:underline flex items-center gap-1">
+                                  📄 Download Cover Letter
+                                </a>
                               </div>
                             )}
                           </div>
                           {applicant.resume && (
                             <div className="mb-2">
                               <p className="text-xs text-white/40 uppercase tracking-wider mb-1">Resume</p>
-                              <a href={applicant.resume} target="_blank" rel="noopener noreferrer" className="text-sm text-[#C19A4A] hover:underline">
-                                {applicant.resume.startsWith('http') ? 'View Resume Link' : applicant.resume}
+                              <a href={applicant.resume} target="_blank" rel="noopener noreferrer" className="text-sm text-[#C19A4A] hover:underline flex items-center gap-1">
+                                📄 Download Resume
                               </a>
                             </div>
                           )}
@@ -1185,19 +1187,17 @@ const DashboardHirers = () => {
                     {selectedApplicant.cover_letter && (
                       <div className="bg-white/5 border border-white/10 rounded-lg p-4">
                         <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Cover Letter</p>
-                        <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.cover_letter}</p>
+                        <a href={selectedApplicant.cover_letter} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] hover:underline flex items-center gap-1">
+                          📄 Download Cover Letter
+                        </a>
                       </div>
                     )}
                     {selectedApplicant.resume && (
                       <div className="bg-white/5 border border-white/10 rounded-lg p-4">
                         <p className="text-xs text-white/60 uppercase tracking-wider mb-2">Resume</p>
-                        {selectedApplicant.resume.startsWith('http') ? (
-                          <a href={selectedApplicant.resume} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] hover:underline">
-                            View Resume Link
-                          </a>
-                        ) : (
-                          <p className="text-white/80 whitespace-pre-wrap">{selectedApplicant.resume}</p>
-                        )}
+                        <a href={selectedApplicant.resume} target="_blank" rel="noopener noreferrer" className="text-[#C19A4A] hover:underline flex items-center gap-1">
+                          📄 Download Resume
+                        </a>
                       </div>
                     )}
                     {selectedApplicant.profile && (
