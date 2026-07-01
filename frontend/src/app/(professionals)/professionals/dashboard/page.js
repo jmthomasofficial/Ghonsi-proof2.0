@@ -37,7 +37,7 @@ const SectionTitle = ({ children }) => (
   </h3>
 );
 
-// ─── Badge ────────────────────────────────────────────────────────────────────
+// ─── Badge ─────
 const Badge = ({ status }) => {
   if (status === 'verified') {
     return (
@@ -411,7 +411,7 @@ const ProfileSection = ({ user, profile, onProfileUpdate }) => {
   );
 };
 
-// ─── Stats Row ────────────────────────────────────────────────────────────────
+// ─── Stats Row ─
 const StatsRow = ({ stats }) => (
   <div className="grid grid-cols-2 gap-4">
     <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-[#C19A4A]/30 to-transparent">
@@ -529,7 +529,7 @@ const QuickActions = ({ userId }) => {
 };
 
 
-// ─── My Mini-Me ───────────────────────────────────────────────────────────────
+// ─── My Mini-Me 
 const MyMiniMe = () => {
   const router = useRouter();
   return (
@@ -551,7 +551,7 @@ const MyMiniMe = () => {
           </div>
 
           <button
-            onClick={() => router.push('/professionals/mini-me-control')}
+            onClick={() => router.push('/professionals/mini-me-ai')}
             className="w-full mb-3 py-3 rounded-xl bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
           >
             <Bot size={18} />
@@ -559,7 +559,7 @@ const MyMiniMe = () => {
           </button>
 
           <button
-            onClick={() => router.push('/professionals/mini-me-handover')}
+            onClick={() => router.push('/professionals/mini-me-ai')}
             className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 flex items-center justify-center gap-2"
           >
             <Bot size={18} />
@@ -600,7 +600,7 @@ const RecentProofs = ({ proofs, onProofClick }) => {
 };
 
 
-// ─── Dashboard ────────────────────────────────────────────────────────────────
+// ─── Dashboard ─
 function Dashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
