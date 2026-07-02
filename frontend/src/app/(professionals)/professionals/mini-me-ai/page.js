@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User, X, Plus, MessageSquare, PanelLeft } from 'lucide-react';
+import { Bot, Sparkles, Send, ChevronRight, ArrowLeft, Loader2, User, X, Plus, MessageSquare, PanelLeft, Upload, LayoutDashboard } from 'lucide-react';
 import { useWallet } from '@/hooks/useWallet';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabaseClient';
@@ -898,6 +898,41 @@ function MiniThemAI() {
 
                       {sendingMessage && <TypingIndicator />}
                       <div ref={messagesEndRef} />
+
+                      {chatHistory.filter(m => m.message_type === 'agent').length >= 1 &&
+                        chatHistory.filter(m => m.message_type === 'agent').length < 3 && (
+                          <div className="max-w-[85%] ml-8 mt-4 mb-2">
+                            <p className="text-[10px] text-gray-600 uppercase tracking-wider mb-2 font-semibold">
+                              Quick actions
+                            </p>
+                            <div className="flex gap-2 flex-wrap">
+                              <button
+                                onClick={() => router.push('/professionals/create-profile')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#C19A4A] bg-[#C19A4A]/10 border border-[#C19A4A]/20 hover:bg-[#C19A4A]/20 hover:border-[#C19A4A]/40 transition-all"
+                                type="button"
+                              >
+                                <User size={10} />
+                                Complete your profile
+                              </button>
+                              <button
+                                onClick={() => router.push('/professionals/upload')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-all"
+                                type="button"
+                              >
+                                <Upload size={10} />
+                                Upload a proof
+                              </button>
+                              <button
+                                onClick={() => router.push('/professionals/dashboard')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-gray-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-all"
+                                type="button"
+                              >
+                                <LayoutDashboard size={10} />
+                                Dashboard
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                       {chatHistory.length < 3 && (
                         <div className="flex gap-6 overflow-x-auto no-scrollbar pb-2 justify-center">
