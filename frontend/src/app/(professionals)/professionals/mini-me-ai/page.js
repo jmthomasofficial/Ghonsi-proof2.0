@@ -9,9 +9,7 @@ import { getCurrentUser } from '@/utils/supabaseAuth';
 import { getUserAgent } from '@/utils/miniMeApi';
 import { Player } from '@lottiefiles/react-lottie-player';
 import {
-  getChatHistory,
   chatWithAgent,
-  subscribeToChatUpdates,
   subscribeToSessionChatUpdates,
   createNewSession,
   getUserSessions,
@@ -174,7 +172,10 @@ function MiniThemAI() {
 
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState(null);
-  const subscriptionSessionRef = useRef(null);
+
+  const activeSessionIdRef = useRef(null);
+  const subscriptionReadyRef = useRef(false);
+  const autoKickoffDoneRef = useRef(false);
 
   const [selectedPackage, setSelectedPackage] = useState(null);
   const [sliderCredits, setSliderCredits] = useState(5);
@@ -238,12 +239,11 @@ function MiniThemAI() {
         if (!userAgent) { router.push('/professionals/mini-me'); return; }
         setAgent(userAgent);
 
-        const [history, userProfile, userProofs] = await Promise.all([
-          getChatHistory(userAgent.id),
+        const [userProfile, userProofs] = await Promise.all([
           getProfile(currentUser.id),
           getUserProofs(currentUser.id),
         ]);
-        setChatHistory(history);
+
         setProfile(userProfile);
         setProofs(userProofs);
 
@@ -312,9 +312,21 @@ function MiniThemAI() {
     const ensureActiveSessionAndLoad = async () => {
       try {
         const sessionIds = await getUserSessions(agent.id);
+
+        // Kill-switch fix: if no sessions exist yet, create one so the subscription can start.
         if (!sessionIds || sessionIds.length === 0) {
-          setSessions([]);
-          setActiveSessionId(null);
+          const freshId = createNewSession();
+
+          const nowIso = new Date().toISOString();
+          setSessions([
+            {
+              session_id: freshId,
+              first_message: null,
+              created_at: nowIso,
+            },
+          ]);
+          setActiveSessionId(freshId);
+          activeSessionIdRef.current = freshId;
           setChatHistory([]);
           return;
         }
@@ -325,11 +337,13 @@ function MiniThemAI() {
         const targetSessionId = activeSessionId || newestSessionId;
         if (!targetSessionId) {
           setActiveSessionId(null);
+          activeSessionIdRef.current = null;
           setChatHistory([]);
           return;
         }
 
         setActiveSessionId(targetSessionId);
+        activeSessionIdRef.current = targetSessionId;
 
         const history = await getSessionHistory(targetSessionId);
         setChatHistory(history || []);
@@ -344,8 +358,14 @@ function MiniThemAI() {
   }, [agent]);
 
   useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
+
+  useEffect(() => {
     if (!agent) return;
     if (!activeSessionId) return;
+
+    subscriptionReadyRef.current = false;
 
     // Unsubscribe previous session subscription (if any)
     if (subscriptionRef.current) {
@@ -353,10 +373,14 @@ function MiniThemAI() {
       subscriptionRef.current = null;
     }
 
-    subscriptionRef.current = subscribeToSessionChatUpdates(
+    const sub = subscribeToSessionChatUpdates(
       agent.id,
       activeSessionId,
       (newMessage) => {
+        // Client-side guard: ignore inserts not matching the currently active session.
+        // (Server filter should already do this, but avoids stale callbacks during rapid switches.)
+        if (newMessage?.session_id && newMessage.session_id !== activeSessionIdRef.current) return;
+
         setChatHistory(prev => {
           const exists = prev.some(msg => msg.id === newMessage.id);
           if (exists) return prev;
@@ -365,11 +389,34 @@ function MiniThemAI() {
       }
     );
 
+    subscriptionRef.current = sub;
+    subscriptionReadyRef.current = true;
+
     return () => {
       if (subscriptionRef.current) subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
+      subscriptionReadyRef.current = false;
     };
   }, [agent, activeSessionId]);
+
+  // Send first message immediately after page load (after session + realtime subscription are ready)
+  useEffect(() => {
+    if (!agent) return;
+    if (!activeSessionId) return;
+    if (!subscriptionReadyRef.current) return;
+    if (autoKickoffDoneRef.current) return;
+    if (authLoading) return;
+    if (!authUser) return;
+    if (chatHistory.length > 0) return;
+
+    autoKickoffDoneRef.current = true;
+
+    const firstSuggestion = SUGGESTIONS?.[0] || 'Draft proposal for motion design brief';
+    handleSendMessage(firstSuggestion, {
+      sessionIdOverride: activeSessionId,
+      skipOptimisticUi: false,
+    }).catch(() => {});
+  }, [agent, activeSessionId, authLoading, authUser, chatHistory.length]);
 
   useEffect(() => {
     if (!messagesContainerRef.current) return;
@@ -434,7 +481,9 @@ function MiniThemAI() {
     }
   };
 
-  const handleSendMessage = async (text = chatMessage) => {
+  const handleSendMessage = async (text = chatMessage, options = {}) => {
+    const { sessionIdOverride = null, skipOptimisticUi = false } = options;
+
     if (!text || !text.trim() || sendingMessage || !agent) return;
 
     if (authLoading) return;
@@ -443,8 +492,26 @@ function MiniThemAI() {
       return;
     }
 
-    setChatMessage('');
     setSendingMessage(true);
+
+    // Edge case: user hits send before ensureActiveSessionAndLoad finishes
+    let sessionIdToUse = sessionIdOverride || activeSessionId;
+    if (!sessionIdToUse) {
+      sessionIdToUse = createNewSession();
+      setActiveSessionId(sessionIdToUse);
+      activeSessionIdRef.current = sessionIdToUse;
+      // Keep sidebar reasonably in sync for new users
+      setSessions(prev => {
+        if (prev.some(s => s.session_id === sessionIdToUse)) return prev;
+        const fresh = {
+          session_id: sessionIdToUse,
+          first_message: null,
+          created_at: new Date().toISOString(),
+        };
+        return [fresh, ...prev];
+      });
+      setChatHistory([]);
+    }
 
     try {
       const resolvedUserId = localStorage.getItem('user_id') || authUser?.id;
@@ -454,6 +521,7 @@ function MiniThemAI() {
         return;
       }
 
+      // Paywall/credits path: do credit check BEFORE optimistic UI
       const { data: profileRowForReset, error: resetErr } = await supabase
         .from('profiles')
         .select('user_type, credits, last_credit_reset, created_at')
@@ -554,13 +622,28 @@ function MiniThemAI() {
         return;
       }
 
+      // Optimistic UI — show user message immediately (only after credits check passed)
+      if (!skipOptimisticUi) {
+        setChatHistory(prev => [
+          ...prev,
+          {
+            id: `temp_${Date.now()}`,
+            message: text,
+            message_type: 'user',
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
+
+      setChatMessage('');
+
       const chatResult = await chatWithAgent(
         agent.id,
         text,
         { profile, proofs, agent, domainQuestions },
         walletContext,
         sessionToken,
-        activeSessionId
+        sessionIdToUse
       );
 
       if (chatResult?.premiumAction) {
