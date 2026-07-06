@@ -6,10 +6,12 @@ import { getUserProofs, getProofStats } from '@/utils/proofsApi';
 import { getProfile, updateProfile } from '@/utils/profileApi';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import MainnetLaunchModal from '@/components/shared/MainnetLaunchModal';
+import { Player } from '@lottiefiles/react-lottie-player';
 import {
   CheckCircle2, ExternalLink, Award, Plus, Briefcase,
   Share2, Settings, Copy, User, Clock, Wallet, Mail, X, Loader2,
-  Link, FileCheck, ChevronRight, Bot, Sparkles
+  Link, FileCheck, ChevronRight, ChevronDown, Bot, Sparkles, Pause, Play, XCircle,
+  GraduationCap, Briefcase as BriefcaseIcon, BookOpen
 } from 'lucide-react';
 
 // ─── Gradient border wrapper ──────────────────────────────────────────────────
@@ -123,7 +125,6 @@ const ProofDetailModal = ({ proof, onClose }) => {
           <div className="space-y-2 relative z-10">
             <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold mb-3">On-Chain & Documents</p>
 
-            {/* Solscan */}
             {solscanUrl ? (
               <a
                 href={solscanUrl}
@@ -151,7 +152,6 @@ const ProofDetailModal = ({ proof, onClose }) => {
               </div>
             )}
 
-            {/* Document */}
             {documentUrl ? (
               <a
                 href={documentUrl}
@@ -233,24 +233,18 @@ const ProfileSection = ({ user, profile, onProfileUpdate }) => {
     setIsLinkingWallet(true);
     try {
       const provider = window.phantom?.solana ?? window.solana;
-
       if (!provider) {
         alert('Phantom wallet not found. Please install Phantom at phantom.app');
         return;
       }
-
       const resp = await provider.connect();
       const address = resp.publicKey.toString();
       if (!address) throw new Error('No wallet address returned from Phantom');
-
       await linkWalletToUser(user.id, address);
       await updateProfile(user.id, { wallet_address: address });
-
       localStorage.setItem('wallet_address', address);
       localStorage.setItem('user_id', user.id);
-
       await onProfileUpdate();
-
       alert('Solana wallet linked successfully!');
     } catch (error) {
       console.error('Wallet linking failed:', error);
@@ -411,7 +405,7 @@ const ProfileSection = ({ user, profile, onProfileUpdate }) => {
   );
 };
 
-// ─── Stats Row ─
+// ─── Stats Row ────────────────────────────────────────────────────────────────
 const StatsRow = ({ stats }) => (
   <div className="grid grid-cols-2 gap-4">
     <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-[#C19A4A]/30 to-transparent">
@@ -439,8 +433,6 @@ const ProofItem = ({ proof, onClick }) => {
       onClick={() => onClick(proof)}
     >
       <div className="bg-[#111625] rounded-xl border border-white/5 hover:border-[#C19A4A]/30 group-hover:shadow-[0_0_20px_rgba(193,154,74,0.1)] transition-all duration-300 p-4 flex flex-col gap-3">
-
-        {/* Title row */}
         <div className="flex justify-between items-start">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-white tracking-tight truncate">{proof.proof_name}</h3>
@@ -448,8 +440,6 @@ const ProofItem = ({ proof, onClick }) => {
           </div>
           <ChevronRight size={14} className="text-gray-500 group-hover:text-[#C19A4A] transition-colors shrink-0 ml-2" />
         </div>
-
-        {/* Meta row */}
         <div className="flex items-center gap-4 text-[10px] text-gray-400 font-medium">
           <div className="flex items-center gap-1.5">
             <Award size={12} className="text-[#C19A4A]" />
@@ -460,8 +450,6 @@ const ProofItem = ({ proof, onClick }) => {
             {new Date(proof.created_at).toLocaleDateString()}
           </div>
         </div>
-
-        {/* Preview links */}
         <div className="flex items-center gap-2 pt-1 border-t border-white/5">
           {hasSolscan ? (
             <a
@@ -478,7 +466,6 @@ const ProofItem = ({ proof, onClick }) => {
               <i className="fa-solid fa-link text-[8px]"></i> Not on-chain
             </span>
           )}
-
           <span className="ml-auto text-[10px] text-gray-500 group-hover:text-[#C19A4A] transition-colors">View details →</span>
         </div>
       </div>
@@ -507,7 +494,7 @@ const QuickActions = ({ userId }) => {
         <div className="bg-[#111625] rounded-2xl p-5">
           <div className="grid grid-cols-2 gap-3">
             <ActionButton icon={Plus} label="Upload Proof" onClick={() => router.push('/professionals/upload')} />
-            <ActionButton icon={Briefcase} label="View Portfolio" onClick={() => router.push('/professionals/portfolio')} />
+            <ActionButton icon={Bot} label="Chat My Mini-Me" onClick={() => router.push('/professionals/mini-me-ai?tab=chat')} />
             <ActionButton
               icon={Share2}
               label="View Public Profile"
@@ -528,43 +515,231 @@ const QuickActions = ({ userId }) => {
   );
 };
 
+// ─── Collapsible subsection inside MyMiniMe ───────────────────────────────────
+const AccordionSection = ({ icon: Icon, iconColor, label, badge, badgeColor, children }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl overflow-hidden border border-white/8">
+      {/* Trigger */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-3 py-2.5 bg-[#0B0F1B]/80 hover:bg-[#0B0F1B] transition-colors"
+      >
+        <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${iconColor}`}>
+          <Icon size={13} />
+        </div>
+        <span className="flex-1 text-left text-xs font-semibold text-white">{label}</span>
+        {badge !== undefined && (
+          <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 mr-1 ${badgeColor}`}>
+            {badge}
+          </span>
+        )}
+        <ChevronDown
+          size={14}
+          className={`text-gray-500 transition-transform duration-200 shrink-0 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
 
-// ─── My Mini-Me 
-const MyMiniMe = () => {
+      {/* Panel */}
+      {open && (
+        <div className="bg-[#0B0F1B]/40 px-3 py-3 space-y-1.5 border-t border-white/5">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Accordion row item ───────────────────────────────────────────────────────
+const AccordionRow = ({ label, value, valueColor = 'text-gray-300', pill, pillColor }) => (
+  <div className="flex items-center justify-between py-1 px-1">
+    <span className="text-[11px] text-gray-500">{label}</span>
+    {pill ? (
+      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${pillColor}`}>{pill}</span>
+    ) : (
+      <span className={`text-[11px] font-semibold ${valueColor}`}>{value}</span>
+    )}
+  </div>
+);
+
+// ─── Mini Me Section ──────────────────────────────────────────────────────────
+const MyMiniMe = ({ agent, stats, pendingTasks, onToggleStatus, onApproveTask, onRejectTask, onSelectTask }) => {
   const router = useRouter();
+  const miniMeStats = stats;
+
   return (
     <div className="space-y-3">
       <div className="px-1"><SectionTitle>My Mini-Me</SectionTitle></div>
       <div className="relative p-[2px] rounded-2xl bg-gradient-to-r from-purple-500 via-[#C19A4A] to-blue-500">
-        <div className="bg-[#111625] rounded-2xl p-5">
-          <div className="flex items-center gap-4 mb-3">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#C19A4A] to-[#d9b563] flex items-center justify-center shrink-0">
-              <Bot size={24} className="text-[#0B0F1B]" />
+        <div className="bg-[#111625] rounded-2xl p-5 space-y-4">
+
+          {/* ── Header ── */}
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full flex items-center justify-center shrink-0">
+              <Player
+                autoplay
+                loop
+                src="/assets/animations/lottie_transparent.json"
+                style={{ width: 80, height: 80 }}
+              />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                Create My Mini-Me Agent
-                <Sparkles size={14} className="text-[#C19A4A]" />
+                My Mini Me Control Panel
+                <Sparkles size={13} className="text-[#C19A4A]" />
               </h3>
-              <p className="text-xs text-gray-400 mt-0.5">10× your productivity with AI that works in your style</p>
+              <p className="text-xs text-gray-400 mt-0.5">
+                Status:{' '}
+                <span className={agent?.status === 'active' ? 'text-green-400' : 'text-yellow-400'}>
+                  {agent?.status === 'active' ? 'Active & Working' : 'Paused'}
+                </span>
+              </p>
             </div>
+            <button
+              onClick={onToggleStatus}
+              className={`px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1.5 text-xs transition-all shrink-0 ${
+                agent?.status === 'active'
+                  ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 hover:bg-yellow-500/30'
+                  : 'bg-green-500/20 text-green-400 border border-green-500/30 hover:bg-green-500/30'
+              }`}
+            >
+              {agent?.status === 'active' ? <Pause size={14} /> : <Play size={14} />}
+              {agent?.status === 'active' ? 'Pause' : 'Resume'}
+            </button>
           </div>
 
-          <button
-            onClick={() => router.push('/professionals/mini-me-ai')}
-            className="w-full mb-3 py-3 rounded-xl bg-white/5 border border-white/20 hover:border-[#C19A4A]/50 text-white text-sm font-semibold transition-all flex items-center justify-center gap-2"
-          >
-            <Bot size={18} />
-            Mini Me Control Panel
-          </button>
 
-          <button
-            onClick={() => router.push('/professionals/mini-me-ai')}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold hover:shadow-[0_0_30px_rgba(193,154,74,0.5)] transition-all duration-300 flex items-center justify-center gap-2"
-          >
-            <Bot size={18} />
-            Create My Mini-Me
-          </button>
+            {/* ── Task Center ───────────────────────────────────────── */}
+<AccordionSection
+  icon={BookOpen}
+  iconColor="bg-amber-500/20 text-[#C19A4A]"
+  label="Task Center"
+  badge={`${miniMeStats.pending} pending`}
+  badgeColor="text-yellow-400 bg-yellow-500/10 border border-yellow-500/20"
+>
+  <AccordionRow
+    label="Total Tasks"
+    value={miniMeStats.totalTasks}
+    valueColor="text-white"
+  />
+
+  <AccordionRow
+    label="Completed"
+    value={miniMeStats.completed}
+    valueColor="text-green-400"
+  />
+
+  <AccordionRow
+    label="Approved"
+    value={miniMeStats.approved}
+    valueColor="text-[#C19A4A]"
+  />
+
+  <AccordionRow
+    label="Rejected"
+    value={miniMeStats.rejected}
+    valueColor="text-red-400"
+  />
+
+  <AccordionRow
+    label="Pending"
+    pill={`${miniMeStats.pending} waiting`}
+    pillColor="text-yellow-400 bg-yellow-500/10 border border-yellow-500/20"
+  />
+
+  <button
+    onClick={() => router.push("/professionals/mini-me-ai?tab=tasks")}
+    className="w-full mt-2 py-2 rounded-lg border border-[#C19A4A]/20 text-[#C19A4A] text-[10px] font-semibold hover:bg-[#C19A4A]/10 transition"
+  >
+    View Task Dashboard →
+  </button>
+</AccordionSection>
+
+          {/* ── Collapsible subsections ── */}
+          <div className="space-y-1">
+
+            {/* Mini Courses */}
+            <AccordionSection
+              icon={GraduationCap}
+              iconColor="bg-purple-500/20 text-purple-400"
+              label="Mini Courses"
+              badge={`${miniMeStats.coursesPending} pending`}
+              badgeColor="text-purple-400 bg-purple-500/15 border border-purple-500/20"
+            >
+              <AccordionRow
+                label="Available"
+                value={miniMeStats.totalCourses}
+                valueColor="text-white"
+              />
+
+              <AccordionRow
+                label="In Progress"
+                value={miniMeStats.coursesInProgress}
+                valueColor="text-[#C19A4A]"
+              />
+
+              <AccordionRow
+                label="Completed"
+                value={miniMeStats.coursesCompleted}
+                valueColor="text-green-400"
+              />
+
+              <AccordionRow
+                label="Pending Review"
+                pill={`${miniMeStats.coursesPending} waiting`}
+                pillColor="text-yellow-400 bg-yellow-500/10 border border-yellow-500/20"
+              />
+
+              <button
+                onClick={() => router.push("/professionals/mini-me-ai?tab=courses")}
+                className="w-full mt-2 py-2 rounded-lg border border-purple-500/20 text-purple-400 text-[10px] font-semibold hover:bg-purple-500/10 transition"
+              >
+                Browse Courses →
+              </button>
+            </AccordionSection>
+
+            {/* Jobs Matching Profile */}
+            <AccordionSection
+              icon={BriefcaseIcon}
+              iconColor="bg-blue-500/20 text-blue-400"
+              label="Jobs Matching Profile"
+              badge={`${miniMeStats.jobMatches} new`}
+              badgeColor="text-blue-400 bg-blue-500/15 border border-blue-500/20"
+            >
+              <AccordionRow
+                label="New Matches"
+                value={miniMeStats.jobMatches}
+                valueColor="text-blue-400"
+              />
+
+              <AccordionRow
+                label="Applied"
+                value={miniMeStats.applied}
+                valueColor="text-[#C19A4A]"
+              />
+
+              <AccordionRow
+                label="Interviews"
+                value={miniMeStats.interviews}
+                valueColor="text-green-400"
+              />
+
+              <AccordionRow
+                label="Saved Jobs"
+                value={miniMeStats.savedJobs}
+                valueColor="text-gray-300"
+              />
+
+              <button
+                onClick={() => router.push("/professionals/mini-me-ai?tab=jobs")}
+                className="w-full mt-2 py-2 rounded-lg border border-blue-500/20 text-blue-400 text-[10px] font-semibold hover:bg-blue-500/10 transition"
+              >
+                View Matching Jobs →
+              </button>
+            </AccordionSection>
+
+          </div>
+
         </div>
       </div>
     </div>
@@ -574,33 +749,111 @@ const MyMiniMe = () => {
 // ─── Recent Proofs ────────────────────────────────────────────────────────────
 const RecentProofs = ({ proofs, onProofClick }) => {
   const router = useRouter();
+  const hasProofs = proofs && proofs.length > 0;
+
   return (
-    <div className="space-y-3">
-      <div className="flex justify-between items-center px-1">
+    <div className="lg:sticky lg:top-[120px] flex flex-col" style={{ height: 'calc(100vh - 160px)', maxHeight: '820px' }}>
+
+      {/* Header */}
+      <div className="flex justify-between items-center px-1 mb-3 shrink-0">
         <SectionTitle>Recent Proofs</SectionTitle>
-        <button onClick={() => router.push('/professionals/portfolio')} className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors">
-          View All
-        </button>
-      </div>
-      <div className="space-y-2.5">
-        {proofs && proofs.length > 0 ? (
-          proofs.slice(0, 3).map((proof) => (
-            <ProofItem key={proof.id} proof={proof} onClick={onProofClick} />
-          ))
-        ) : (
-          <div className="relative p-[2px] rounded-xl bg-gradient-to-br from-white/10 to-transparent">
-            <div className="bg-[#111625] rounded-xl p-6 text-center">
-              <p className="text-sm text-gray-400">No proofs yet. Upload your first proof!</p>
-            </div>
-          </div>  
+        {hasProofs && (
+          <button
+            onClick={() => router.push('/professionals/portfolio')}
+            className="text-xs text-[#C19A4A]/70 hover:text-[#C19A4A] transition-colors"
+          >
+            View All
+          </button>
         )}
+      </div>
+
+      {/* Main card — fills remaining height */}
+      <div className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A]/30 via-[#C19A4A]/10 to-transparent flex-1 min-h-0">
+        <div className="bg-[#111625] rounded-2xl p-5 h-full flex flex-col">
+
+          {hasProofs ? (
+            <>
+              {/* Count badge */}
+              <div className="flex items-center justify-between mb-4 shrink-0">
+                <span className="text-[11px] text-gray-500">
+                  {proofs.length} proof{proofs.length !== 1 ? 's' : ''} on record
+                </span>
+                <span className="text-[10px] text-[#C19A4A] bg-[#C19A4A]/10 border border-[#C19A4A]/20 px-2 py-0.5 rounded-full font-semibold">
+                  {proofs.filter(p => p.status === 'verified').length} verified
+                </span>
+              </div>
+
+              {/* Scrollable list */}
+              <div className="flex-1 overflow-y-auto min-h-0 space-y-2.5 pr-1"
+                style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(193,154,74,0.2) transparent' }}>
+                {proofs.map((proof) => (
+                  <ProofItem key={proof.id} proof={proof} onClick={onProofClick} />
+                ))}
+              </div>
+
+              {/* Footer */}
+              <div className="pt-4 mt-3 border-t border-white/5 shrink-0">
+                <button
+                  onClick={() => router.push('/professionals/portfolio')}
+                  className="w-full py-2.5 rounded-xl border border-[#C19A4A]/30 text-[#C19A4A] text-xs font-semibold hover:bg-[#C19A4A]/10 transition-all"
+                >
+                  View Full Portfolio →
+                </button>
+              </div>
+            </>
+          ) : (
+            /* Empty state — full card height, centred */
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+              {/* Decorative ring */}
+              <div className="relative mb-6">
+                <div className="w-24 h-24 rounded-full border-2 border-dashed border-[#C19A4A]/20 flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#C19A4A]/15 to-transparent flex items-center justify-center">
+                    <Award size={28} className="text-[#C19A4A]/60" />
+                  </div>
+                </div>
+                <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#C19A4A]/20 border border-[#C19A4A]/30 flex items-center justify-center">
+                  <Plus size={10} className="text-[#C19A4A]" />
+                </div>
+              </div>
+
+              <h3 className="text-base font-bold text-white mb-2">No proofs yet</h3>
+              <p className="text-xs text-gray-500 leading-relaxed mb-8 max-w-[220px]">
+                Upload your first proof to start building your verified on-chain portfolio.
+              </p>
+
+              {/* What counts as a proof — mini guide */}
+              <div className="w-full space-y-2 mb-8 text-left">
+                {[
+                  { label: 'Job History', desc: 'Past roles & employment' },
+                  { label: 'Certificates', desc: 'Courses & qualifications' },
+                  { label: 'Portfolio Work', desc: 'Projects you have shipped' },
+                ].map(({ label, desc }) => (
+                  <div key={label} className="flex items-center gap-3 px-3 py-2.5 bg-[#0B0F1B]/60 rounded-xl border border-white/5">
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#C19A4A]/60 shrink-0" />
+                    <div>
+                      <p className="text-[11px] font-semibold text-white">{label}</p>
+                      <p className="text-[10px] text-gray-500">{desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                onClick={() => router.push('/professionals/upload')}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] text-sm font-bold hover:shadow-[0_0_24px_rgba(193,154,74,0.4)] transition-all active:scale-[0.98]"
+              >
+                + Upload Your First Proof
+              </button>
+            </div>
+          )}
+
+        </div>
       </div>
     </div>
   );
 };
 
-
-// ─── Dashboard ─
+// ─── Dashboard ────────────────────────────────────────────────────────────────
 function Dashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
@@ -610,10 +863,31 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedProof, setSelectedProof] = useState(null);
 
+  // Mini Me state
+  const [agent, setAgent] = useState({ status: 'active' });
+  const [miniMeStats, setMiniMeStats] = useState({
+    totalTasks: 0,
+    completed: 0,
+    approved: 0,
+    rejected: 0,
+    pending: 0,
+
+    totalCourses: 0,
+    coursesInProgress: 0,
+    coursesCompleted: 0,
+    coursesPending: 0,
+
+    jobMatches: 0,
+    applied: 0,
+    interviews: 0,
+    savedJobs: 0,
+  });
+  const [pendingTasks, setPendingTasks] = useState([]);
+  const [selectedTask, setSelectedTask] = useState(null);
+
   const loadDashboardData = useCallback(async () => {
     try {
       const currentUser = await getCurrentUser();
-      console.log('Dashboard - Current user:', currentUser);
       if (!currentUser) {
         setLoading(false);
         router.push('/login');
@@ -621,7 +895,6 @@ function Dashboard() {
       }
       setUser(currentUser);
 
-      // Check user type - redirect hirers to their dashboard
       const userProfile = await getProfile(currentUser.id);
       if (userProfile?.user_type === 'hirer') {
         router.push('/hirers/dashboard');
@@ -633,6 +906,14 @@ function Dashboard() {
       setProofs(userProofs || []);
       const proofStats = await getProofStats(currentUser.id);
       setStats(proofStats);
+
+      // TODO: replace these with your real Mini Me API calls
+      // e.g.
+      // const response = await getMiniMeDashboard(currentUser.id);
+      // setMiniMeStats(response.stats);
+      // setPendingTasks(response.pendingTasks);
+
+      // For now we keep defaults so UI stays stable.
     } catch (error) {
       console.error('Error loading dashboard data:', error);
       setLoading(false);
@@ -643,6 +924,36 @@ function Dashboard() {
   }, [router]);
 
   useEffect(() => { loadDashboardData(); }, [loadDashboardData]);
+
+  const handleToggleStatus = useCallback(() => {
+    setAgent((prev) => ({
+      ...prev,
+      status: prev.status === 'active' ? 'paused' : 'active',
+    }));
+    // TODO: await toggleAgentStatus(agent.id);
+  }, []);
+
+  const handleApproveTask = useCallback((taskId) => {
+    setPendingTasks((prev) => prev.filter((t) => t.id !== taskId));
+    setMiniMeStats((prev) => ({
+      ...prev,
+      approved: (prev.approved || 0) + 1,
+      pending: Math.max((prev.pending || 0) - 1, 0),
+      completed: prev.completed, // keep server as source of truth; can be updated by API later
+    }));
+    // TODO: await approveTask(taskId);
+  }, []);
+
+  const handleRejectTask = useCallback((taskId) => {
+    setPendingTasks((prev) => prev.filter((t) => t.id !== taskId));
+    setMiniMeStats((prev) => ({
+      ...prev,
+      rejected: (prev.rejected || 0) + 1,
+      pending: Math.max((prev.pending || 0) - 1, 0),
+      completed: prev.completed, // keep server as source of truth; can be updated by API later
+    }));
+    // TODO: await rejectTask(taskId);
+  }, []);
 
   if (loading) {
     return <SkeletonLoader type="dashboard" />;
@@ -678,33 +989,44 @@ function Dashboard() {
 
         <div className="max-w-full lg:max-w-7xl mx-auto min-h-screen relative z-10 flex flex-col mt-[105px]">
           <main className="flex-1 px-5 py-6">
-            {/* Desktop: Two-column grid, Mobile: Single column */}
-            <div className="lg:grid lg:grid-cols-[400px_1fr] lg:gap-8">
-              {/* Left Column: Profile + Stats + My Mini-Me */}
-              <div className="space-y-8">
+            {/*
+              DESKTOP: two equal columns, both stretch to the same height
+                Left  — Profile · Stats · Quick Actions · Mini-Me
+                Right — Recent Proofs (fills full left-column height)
+
+              MOBILE: single column
+                Profile → Stats → Quick Actions → Mini-Me → Recent Proofs
+            */}
+            <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+
+              {/* ── Left Column ── */}
+              <div className="flex flex-col space-y-6">
+                {/* 1. Profile */}
                 <ProfileSection user={user} profile={profile} onProfileUpdate={loadDashboardData} />
+
+                {/* 2. Stats */}
                 <StatsRow stats={stats} />
-                <div className="hidden lg:block">
-                  <MyMiniMe />
-                </div>
+
+                {/* 3. Quick Actions */}
+                <QuickActions userId={user?.id} />
+
+                {/* 4. Mini-Me */}
+                <MyMiniMe
+                  agent={agent}
+                  stats={miniMeStats}
+                  pendingTasks={pendingTasks}
+                  onToggleStatus={handleToggleStatus}
+                  onApproveTask={handleApproveTask}
+                  onRejectTask={handleRejectTask}
+                  onSelectTask={setSelectedTask}
+                />
               </div>
 
-              {/* Right Column: Recent Proofs + Quick Actions */}
-              <div className="mt-8 lg:mt-0 lg:flex lg:flex-col lg:min-h-[600px]">
-                <div className="lg:flex-1">
-                  <RecentProofs proofs={proofs} onProofClick={setSelectedProof} />
-                </div>
-
-                {/* Mobile: My Mini-Me */}
-                <div className="lg:hidden mt-8">
-                  <MyMiniMe />
-                </div>
-
-                {/* Desktop: Quick Actions at bottom, Mobile: after My Mini-Me */}
-                <div className="mt-8">
-                  <QuickActions userId={user?.id} />
-                </div>
+              {/* ── Right Column ── */}
+              <div className="mt-6 lg:mt-0">
+                <RecentProofs proofs={proofs} onProofClick={setSelectedProof} />
               </div>
+
             </div>
           </main>
         </div>
