@@ -251,7 +251,7 @@ app.post('/api/admin/bulk-email', async (req, res) => {
         const recipientName = nameMap[email] || 'there';
         let personalizedBody = body.replace(/\{\{name\}\}/g, recipientName);
 
-// Convert **bold** and *italic* markdown into HTML
+        // Convert **bold** and *italic* markdown into HTML
         personalizedBody = personalizedBody
           .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
           .replace(/\*(.+?)\*/g, '<em>$1</em>');
@@ -643,15 +643,18 @@ app.post('/api/prepare-mint', async (req, res) => {
 
     const tx = new anchor.web3.Transaction().add(feeTransferIx).add(submitProofIx);
 
-    const { blockhash } = await connection.getLatestBlockhash();
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
     tx.recentBlockhash = blockhash;
     tx.feePayer = ownerPublicKey;   // owner now pays fee + rent + tx cost
-    tx.partialSign(adminKeypair);    // admin co-signs to authorize submission
 
+    // NOTE: admin no longer co-signs here. Phantom's Lighthouse flags
+    // "sign a transaction that already carries a foreign signature" as a
+    // scam pattern, so the owner must sign FIRST. Admin co-signs afterward
+    // in /api/submit-mint, once the owner-signed tx comes back to us.
     const serialized = tx.serialize({ requireAllSignatures: false });
     const base64 = serialized.toString('base64');
 
-    console.log('[prepare-mint] ✅ SUCCESS - Transaction prepared');
+    console.log('[prepare-mint] ✅ SUCCESS - Unsigned transaction prepared');
 
     res.json({
       success: true,
@@ -659,10 +662,93 @@ app.post('/api/prepare-mint', async (req, res) => {
       proofPda: proofPda.toString(),
       feeLamports,
       solPrice,
+      lastValidBlockHeight,
     });
 
   } catch (error) {
     console.error('[prepare-mint] ❌ ERROR:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ───────────────────────
+// POST /api/submit-mint
+// ───────────────────────
+/**
+ * @swagger
+ * /api/submit-mint:
+ *   post:
+ *     tags: [Proofs]
+ *     summary: Admin co-signs an owner-signed proof tx and submits it on-chain
+ *     description: >
+ *       Second half of the two-step mint flow. The owner (Phantom) must sign
+ *       first on the frontend — this endpoint receives that owner-signed
+ *       transaction, adds the admin co-signature, and broadcasts it. This
+ *       ordering matches Phantom's Lighthouse guidance (wallet signs first,
+ *       additional signers sign after) and avoids the "foreign pre-signature"
+ *       warning that a backend-signs-first flow triggers.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [signedTransaction]
+ *             properties:
+ *               signedTransaction:
+ *                 type: string
+ *                 description: Base64-encoded transaction, already signed by the owner's wallet
+ *     responses:
+ *       200:
+ *         description: Transaction confirmed on-chain
+ *       400:
+ *         description: Missing or malformed transaction
+ *       500:
+ *         description: Signing or submission failed
+ */
+app.post('/api/submit-mint', async (req, res) => {
+  try {
+    const { signedTransaction } = req.body;
+
+    if (!signedTransaction) {
+      return res.status(400).json({ success: false, error: 'Missing signedTransaction' });
+    }
+
+    const adminKeypair = getAdminKeypair();
+    const connection = new Connection(
+      process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com',
+      'confirmed'
+    );
+
+    // Rebuild the tx from the owner-signed bytes the frontend sent back
+    const txBuffer = Buffer.from(signedTransaction, 'base64');
+    const tx = anchor.web3.Transaction.from(txBuffer);
+
+    // Admin co-signs SECOND, after the owner — matches Phantom's recommended order
+    tx.partialSign(adminKeypair);
+
+    const rawTx = tx.serialize(); // all required signatures present now
+    const signature = await connection.sendRawTransaction(rawTx, {
+      skipPreflight: false,
+      preflightCommitment: 'confirmed',
+    });
+
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+    const confirmation = await connection.confirmTransaction(
+      { signature, blockhash, lastValidBlockHeight },
+      'confirmed'
+    );
+
+    if (confirmation.value.err) {
+      throw new Error(`Transaction failed on-chain: ${JSON.stringify(confirmation.value.err)}`);
+    }
+
+    console.log('[submit-mint] ✅ Confirmed:', signature);
+
+    res.json({ success: true, txHash: signature });
+
+  } catch (error) {
+    console.error('[submit-mint] ❌ ERROR:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

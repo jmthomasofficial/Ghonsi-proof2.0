@@ -188,22 +188,33 @@ const TransactionSignerModal = ({
       const txBuffer = Buffer.from(preparedTx, 'base64');
       const transaction = Transaction.from(txBuffer);
 
+      // Owner (Phantom) signs FIRST — matches Phantom's Lighthouse guidance.
+      // Admin co-signs afterward, server-side, in /api/submit-mint.
       const signedTx = await signTransaction(transaction);
       if (!signedTx) throw new Error('Transaction signing was cancelled or failed.');
 
-      const signature = await connection.sendRawTransaction(signedTx.serialize(), {
-        skipPreflight: false,
-        preflightCommitment: 'confirmed',
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL || '';
+      if (!backendUrl) throw new Error('Backend URL is not configured. Set NEXT_PUBLIC_API_URL.');
+
+      const ownerSignedBase64 = signedTx.serialize({ requireAllSignatures: false }).toString('base64');
+
+      const submitResponse = await fetch(`${backendUrl}/api/submit-mint`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signedTransaction: ownerSignedBase64 }),
       });
 
-      const confirmation = await connection.confirmTransaction(signature, 'confirmed');
-      if (confirmation.value.err) {
-        throw new Error(`Transaction failed on-chain: ${JSON.stringify(confirmation.value.err)}`);
+      const submitText = await submitResponse.text();
+      if (!submitResponse.ok) {
+        throw new Error(`Server error ${submitResponse.status}: ${submitText.slice(0, 120)}`);
       }
 
-      console.log('[modal] Proof tx confirmed:', signature);
+      const submitData = JSON.parse(submitText);
+      if (!submitData.success) throw new Error(submitData.error || 'Failed to submit transaction');
+
+      console.log('[modal] Proof tx confirmed:', submitData.txHash);
       isSubmittingRef.current = false;
-      onSuccess({ txHash: signature });
+      onSuccess({ txHash: submitData.txHash });
 
     } catch (err) {
       console.error('[modal] Sign error:', err);

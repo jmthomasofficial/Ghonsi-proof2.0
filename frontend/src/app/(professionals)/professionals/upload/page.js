@@ -16,12 +16,7 @@ import TransactionSignerModal from '@/components/shared/TransactionSignerModal';
 import SolanaPaymentModal from '@/components/shared/SolanaPaymentModal';
 import SkeletonLoader from '@/components/ui/SkeletonLoader';
 import './upload.css';
-import { rewriteSummary } from '@/utils/agentChatApi.js';
 
-// ─── Maintenance flag ───────────────────────────────────────────────────────
-// Flip this to false (or wire it up to an env var / remote config) to bring
-// uploads back without touching the gating logic below.
-const UPLOADS_DISABLED = true;
 
 function Upload() {
   const { publicKey, connected, connectWallet } = useWallet();
@@ -54,10 +49,6 @@ function Upload() {
   const [loading, setLoading] = useState(true);
   const [showSmartTagModal, setShowSmartTagModal] = useState(false);
   const [suggestedTags, setSuggestedTags] = useState([]);
-  const [isRewriting, setIsRewriting] = useState(false);
-
-  // Maintenance modal state
-  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
 
   // Transaction modal state
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -94,6 +85,10 @@ function Upload() {
 
 
 
+
+
+
+
   const dropdownRef = useRef(null);
   const referenceFileInputRef = useRef(null);
   const tagPlaceholderIntervalRef = useRef(null);
@@ -114,24 +109,6 @@ function Upload() {
         return `<span class="${cls}">${match}</span>`;
       }
     );
-  };
-
-  const handleRewriteWithAI = async () => {
-    if (!summary.trim() && !proofName.trim()) {
-      addToast('Add a proof name or summary first so AI has something to work with.', 'info');
-      return;
-    }
-    try {
-      setIsRewriting(true);
-      const rewritten = await rewriteSummary(proofName, proofType, summary);
-      setSummary(rewritten);
-      addToast('Summary rewritten by AI!', 'success');
-    } catch (err) {
-      console.error('[rewrite]', err);
-      addToast('Rewrite failed — try again.', 'error');
-    } finally {
-      setIsRewriting(false);
-    }
   };
 
   // Generate smart tag suggestions based on extracted data
@@ -983,41 +960,6 @@ function Upload() {
       </div>
       <div className="fixed inset-0 pointer-events-none opacity-20 bg-grid z-0" />
 
-      {/* Maintenance Modal */}
-      <AnimatePresence>
-        {showMaintenanceModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-[#0B0F1B]/90 backdrop-blur-sm z-[120] flex items-center justify-center px-4"
-            onClick={() => setShowMaintenanceModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative p-[2px] rounded-2xl bg-gradient-to-br from-[#C19A4A] via-[#d9b563] to-blue-500 max-w-sm w-full shadow-2xl"
-            >
-              <div className="bg-[#111625] rounded-[14px] p-7 text-center relative overflow-hidden">
-                <div className="w-14 h-14 mx-auto bg-[#C19A4A]/15 border border-[#C19A4A]/30 rounded-full flex items-center justify-center mb-4">
-                  <i className="fa-solid fa-screwdriver-wrench text-[#C19A4A] text-xl"></i>
-                </div>
-                <h3 className="text-lg font-bold text-white mb-2">Uploads under maintenance</h3>
-                <p className="text-gray-400 text-xs leading-relaxed mb-5">
-                  We're doing some work on the upload system right now. Please check back shortly.
-                </p>
-                <button
-                  onClick={() => setShowMaintenanceModal(false)}
-                  className="w-full py-3 bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#0B0F1B] font-bold rounded-xl hover:shadow-[0_0_20px_rgba(193,154,74,0.4)] transition-all text-sm"
-                >
-                  Got it
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Duplicate Detection Warning Modal */}
       {showDuplicateWarning && (
@@ -1407,17 +1349,6 @@ function Upload() {
           </p>
         </motion.div>
 
-        {UPLOADS_DISABLED && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-xl text-sm bg-[#C19A4A]/10 text-[#C19A4A] border border-[#C19A4A]/20 flex items-center gap-3"
-          >
-            <i className="fa-solid fa-screwdriver-wrench"></i>
-            <span>Uploads are temporarily under maintenance. You can browse the form, but submissions are disabled for now.</span>
-          </motion.div>
-        )}
-
         {isUpgradeMode && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
@@ -1603,15 +1534,11 @@ function Upload() {
                     <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
                       <button
                         type="button"
-                        className="text-[#C19A4A] text-xs font-semibold hover:text-[#d9b563] transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                        onClick={handleRewriteWithAI}
-                        disabled={isRewriting}
+                        className="text-[#C19A4A] text-xs font-semibold hover:text-[#d9b563] transition-colors flex items-center gap-1.5"
+                        onClick={() => addToast('AI Rewrite coming soon!', 'info')}
                       >
-                        {isRewriting ? (
-                          <><i className="fa-solid fa-spinner fa-spin text-[10px]"></i> Rewriting...</>
-                        ) : (
-                          <><i className="fa-solid fa-wand-magic-sparkles text-[10px]"></i> Rewrite with AI</>
-                        )}
+                        <i className="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                        Rewrite with AI
                       </button>
                       <span className={`text-[10px] font-mono tracking-wider ${summary.length >= 1000 ? 'text-red-400' : 'text-gray-500'}`}>
                         {summary.length}/1000
@@ -1675,39 +1602,20 @@ function Upload() {
                     </span>
                   </label>
                   <div
-                    onClick={() => {
-                      if (UPLOADS_DISABLED) {
-                        setShowMaintenanceModal(true);
-                        return;
-                      }
-                      referenceFileInputRef.current?.click();
-                    }}
+                    onClick={() => referenceFileInputRef.current?.click()}
                     onDragOver={handleDragOver}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (UPLOADS_DISABLED) {
-                        setShowMaintenanceModal(true);
-                        return;
-                      }
-                      handleReferenceFiles(Array.from(e.dataTransfer.files));
-                    }}
-                    className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center transition-all group relative ${UPLOADS_DISABLED
-                        ? 'border-gray-700 bg-white/[0.01] opacity-60 cursor-not-allowed'
-                        : 'border-gray-600 bg-white/[0.02] hover:bg-white/[0.04] hover:border-[#C19A4A]/50 cursor-pointer'
-                      }`}
+                    onDrop={(e) => { e.preventDefault(); handleReferenceFiles(Array.from(e.dataTransfer.files)); }}
+                    className="border-2 border-dashed border-gray-600 rounded-2xl p-8 flex flex-col items-center justify-center text-center bg-white/[0.02] hover:bg-white/[0.04] hover:border-[#C19A4A]/50 transition-all cursor-pointer group relative"
                   >
                     <div className="w-14 h-14 rounded-2xl flex items-center justify-center border border-[#C19A4A]/30 text-[#C19A4A] mb-4 group-hover:bg-gradient-to-br group-hover:from-[#C19A4A] group-hover:to-[#d9b563] group-hover:text-[#0B0F1B] transition-all duration-300 group-hover:scale-110 shadow-lg">
                       <UploadIcon size={24} className="text-[#C19A4A] group-hover:text-[#0B0F1B]" />
                     </div>
-                    <p className="text-sm font-semibold mb-1 text-gray-200">
-                      {UPLOADS_DISABLED ? 'Uploads temporarily disabled' : 'Click to upload or drag and drop'}
-                    </p>
+                    <p className="text-sm font-semibold mb-1 text-gray-200">Click to upload or drag and drop</p>
                     <p className="text-xs text-gray-500">PDF, JPG, PNG, DOC up to 2MB</p>
                     <input
                       ref={referenceFileInputRef}
                       type="file"
                       className="hidden"
-                      disabled={UPLOADS_DISABLED}
                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
                       onChange={(e) => handleReferenceFiles(Array.from(e.target.files))}
                     />
@@ -1803,13 +1711,7 @@ function Upload() {
                   <div className="flex items-center gap-3 order-1 sm:order-2 w-full sm:w-auto">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        if (UPLOADS_DISABLED) {
-                          setShowMaintenanceModal(true);
-                          return;
-                        }
-                        handleSaveToPortfolio(e);
-                      }}
+                      onClick={handleSaveToPortfolio}
                       disabled={isSavingPortfolio || isUploading}
                       className="flex-1 sm:flex-none px-6 py-3.5 rounded-xl border border-[#C19A4A] text-[#C19A4A] text-sm font-bold hover:bg-[#C19A4A]/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
@@ -1820,13 +1722,7 @@ function Upload() {
                       )}
                     </button>
                     <button
-                      type={UPLOADS_DISABLED ? 'button' : 'submit'}
-                      onClick={(e) => {
-                        if (UPLOADS_DISABLED) {
-                          e.preventDefault();
-                          setShowMaintenanceModal(true);
-                        }
-                      }}
+                      type="submit"
                       disabled={isUploading || isSavingPortfolio}
                       className="group relative flex-1 sm:flex-none px-6 py-3.5 bg-gradient-to-r from-[#C19A4A] to-[#d9b563] text-[#030712] font-bold rounded-xl overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_rgba(193,154,74,0.4)] disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
