@@ -11,7 +11,7 @@ const sendEmail = async ({ to, subject, htmlContent, attachment, inlineImage, se
   }
 
   if (inlineImage && inlineImage.length > 0) {
-    payload.inlineImages = inlineImage.map(img => ({
+    payload.inlineImageContent = inlineImage.map(img => ({
       name: img.name,
       content: img.content,
       contentId: img.contentId,

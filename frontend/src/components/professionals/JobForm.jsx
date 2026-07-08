@@ -5,11 +5,11 @@ import { ChevronDown } from 'lucide-react';
 const JobForm = ({ onCreate }) => {
   const [form, setForm] = useState({
     title: '', description: '', requirements: '', benefits: '',
-    experience_level: '', type: '', specific_location: '', domain: '',
+    experience_level: '', type: '', location: '', specific_location: '', domain: '',
     budget_min: '', budget_max: '', deadline: '', status: 'published',
     pinned: false, openings: 1, industry: '', company_size: '',
     about_role: '', success_metrics: '', ideal_candidate: '', company_culture: '',
-    skills: '',
+    skills: ''
   });
   const [currency, setCurrency] = useState('$');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -101,6 +101,17 @@ const JobForm = ({ onCreate }) => {
             <option value="Contract">Contract</option>
             <option value="Freelance">Freelance</option>
             <option value="Internship">Internship</option>
+          </select>
+        </div>
+
+        {/* Job Location */}
+        <div>
+          <label className="block text-xs text-gray-400 mb-1.5">Job Location</label>
+          <select value={form.location} onChange={e => set('location', e.target.value)} className={selectCls}>
+            <option value="">Select location type</option>
+            <option value="Remote">Remote</option>
+            <option value="On-site">On-site</option>
+            <option value="Hybrid">Hybrid</option>
           </select>
         </div>
 

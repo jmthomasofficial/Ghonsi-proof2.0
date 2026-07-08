@@ -180,7 +180,7 @@ export default function AdminDashboard() {
   const [jobForm, setJobForm] = useState({
     title:'', description:'', requirements:'', domain:'',
     budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false,
-    benefits:'', experience_level:'', specific_location:'', type:'',
+    benefits:'', experience_level:'', specific_location:'', type:'', location:'',
     openings:1, about_role:'', success_metrics:'', ideal_candidate:'',
     company_culture:'', company_size:'', industry:'', skills:'', link:'',
   });
@@ -403,7 +403,7 @@ export default function AdminDashboard() {
       await supabase.from(tableName).insert([payload]);
     }
     setShowJobForm(false); setEditingJob(null); setJobTableType(''); setJobCurrency('$'); setShowAdvancedJob(false);
-    setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false, benefits:'', experience_level:'', specific_location:'', type:'', openings:1, about_role:'', success_metrics:'', ideal_candidate:'', company_culture:'', company_size:'', industry:'', skills:'', link:'' });
+    setJobForm({ title:'', description:'', requirements:'', domain:'', budget_min:'', budget_max:'', deadline:'', status:'published', pinned:false, benefits:'', experience_level:'', specific_location:'', type:'', location:'', openings:1, about_role:'', success_metrics:'', ideal_candidate:'', company_culture:'', company_size:'', industry:'', skills:'', link:'' });
     fetchAllData();
   };
 
@@ -1840,6 +1840,17 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
                     <option value="Contract">Contract</option>
                     <option value="Freelance">Freelance</option>
                     <option value="Internship">Internship</option>
+                  </select>
+                </div>
+
+                {/* Job Location */}
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1.5">Job Location</label>
+                  <select value={jobForm.location} onChange={e => setJobForm({...jobForm, location:e.target.value})} className="w-full bg-[#1A2332] border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#C19A4A]">
+                    <option value="">Select location type</option>
+                    <option value="Remote">Remote</option>
+                    <option value="On-site">On-site</option>
+                    <option value="Hybrid">Hybrid</option>
                   </select>
                 </div>
 
